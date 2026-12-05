@@ -377,3 +377,4 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .summary-steps strong { font-size: 15px; font-weight: 500; }
 .summary-where { max-width: 80ch; margin: 0; font-size: 13px; }
 .section-note { max-width: 72ch; margin: 0 0 12px; font-size: 13px; }
+.topbar-account { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }

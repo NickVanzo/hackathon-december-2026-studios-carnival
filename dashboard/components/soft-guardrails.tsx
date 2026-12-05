@@ -31,6 +31,10 @@ export function SoftGuardrails({ options, onChange, state }: Props) {
   return (
     <section>
       <h4>Soft guardrails</h4>
+      <p className="muted section-note">
+        Checks the agent runs before each trade. GREEN trades normally, AMBER shrinks the trade size, RED blocks it.
+        They can only tighten the on-chain limits, never loosen them.
+      </p>
       <div className="mini-grid">
         {EXTENSIONS.map((extension) => (
           <ExtensionCard

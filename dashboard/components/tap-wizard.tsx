@@ -49,24 +49,33 @@ function AmountInput(props: {
 
 function Review({ draft }: { readonly draft: TapDraft }) {
   const { limits } = draft;
-  const rows: readonly [string, string][] = [
-    ["Agent", draft.agent],
-    ["HBAR per trade", `${limits.maxTradeHbar} HBAR`],
-    ["HBAR daily cap", `${limits.dailyCapHbar} HBAR`],
-    ["USDC per trade", `${limits.maxTradeUsdc} USDC`],
-    ["USDC daily cap", `${limits.dailyCapUsdc} USDC`],
-    ["Max slippage", `${limits.maxSlippagePercent}%`],
-    ["Gas for the agent", `${draft.gasTopUp} HBAR`],
+  const rows: readonly [string, string, string][] = [
+    ["Agent", draft.agent, "The MPC wallet allowed to trade from this vault. It can swap, never withdraw"],
+    ["HBAR per trade", `${limits.maxTradeHbar} HBAR`, "The most HBAR one swap may spend"],
+    ["HBAR daily cap", `${limits.dailyCapHbar} HBAR`, "The most HBAR the agent may spend in a day, across all swaps"],
+    ["USDC per trade", `${limits.maxTradeUsdc} USDC`, "The most USDC one swap may spend"],
+    ["USDC daily cap", `${limits.dailyCapUsdc} USDC`, "The most USDC the agent may spend in a day"],
+    ["Max slippage", `${limits.maxSlippagePercent}%`, "A swap reverts if the price moves more than this against you"],
+    ["Gas for the agent", `${draft.gasTopUp} HBAR`, "Sent to the agent's wallet now, to pay transaction fees"],
   ];
   return (
+    <>
+      <p className="muted">
+        These limits are written into the vault contract when you confirm. The contract enforces them on every swap,
+        and you can change them or withdraw at any time.
+      </p>
     <dl className={styles["summary"]}>
-      {rows.map(([term, value]) => (
+      {rows.map(([term, value, about]) => (
         <Fragment key={term}>
           <dt>{term}</dt>
-          <dd>{value}</dd>
+          <dd>
+            {value}
+            <small>{about}</small>
+          </dd>
         </Fragment>
       ))}
     </dl>
+    </>
   );
 }
 

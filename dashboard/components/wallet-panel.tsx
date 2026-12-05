@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardSummary } from "@/components/dashboard-summary";
 import { useState } from "react";
 
 import { WalletCards } from "@/components/wallet-cards";
@@ -96,6 +97,7 @@ export function WalletPanel({ account }: { readonly account: string }) {
 
   return (
     <section>
+      <DashboardSummary account={account} wallets={listError === null ? wallets : null} vaults={vaults} />
       <WalletHeader wallet={wallet} />
       <EnsLabelField value={labelInput} fallback={fallbackLabel} onChange={setLabelInput} />
       {wallet.busy && <p className="muted">Working…</p>}

@@ -55,7 +55,7 @@ export function VaultCard(props: Props) {
           <SoftGuardrails options={options} onChange={setOptions} state={state} />
           {walletId !== undefined && (
             <section>
-              <h4>ENS name (Sepolia)</h4>
+              <h4>ENS name and signing</h4>
               <EnsName
                 account={account}
                 vault={vault}

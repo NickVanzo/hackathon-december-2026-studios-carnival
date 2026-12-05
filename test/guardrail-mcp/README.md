@@ -68,7 +68,7 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 | `AGENT_CREDENTIALS` | unset | Path to `agent-credentials.json`, downloaded from the website |
 | `DEMO_SCENARIO` | unset | `bad_news` (news AMBER), `hack` (news RED), `vol_spike` (market AMBER), `crash` (market RED) |
 | `HEDERA_RPC` | `https://testnet.hashio.io/api` | |
-| `GUARDRAIL_LOG` | `guardrail-decisions.jsonl` | Local JSONL log of allowed and blocked decisions |
+| `GUARDRAIL_LOG` | `~/.guardrail/decisions.jsonl` | Local JSONL log of every decision, dry-runs included (HCS gets real swaps and blocks) |
 | `HARD_MAX_TRADE_HBAR` / `HARD_DAILY_CAP_HBAR` / `HARD_MAX_TRADE_USDC` / `HARD_DAILY_CAP_USDC` | 500 / 2000 / 1000 / 4000 | Dev hard limits when no `VAULT` is set |
 | `VOL_AMBER_PCT`, `VOL_RED_PCT`, `IMPACT_AMBER_PCT`, `IMPACT_RED_PCT`, `NEWS_WINDOW_HOURS`, `MARKET_SEVERE_FOR_AMBER` | 3, 8, 1, 3, 6, 3 | Thresholds |
 
@@ -92,7 +92,13 @@ Layer 2 swaps straight from the agent wallet, as a **test only**; product trades
 ## Status
 
 - Done: data sources, risk engine, soft limits, the 5 tools, demo scenarios, MCP stdio.
-- **Signing: works.** `src/mpc-client.ts` is the agent side of Nick's DKLs23 protocol, written from his tests, with the same signature as his planned `signTransaction` export. Once `mpc-server` exports it, swap the import in `signer.ts` and delete this file.
+- **Signing and audit log: Nick's `mpc-server` package.** `signTransaction` and `submitDecision` come from `mpc-server/` in this repo (`"mpc-server": "file:../../mpc-server"`).
+- **HCS decision log: verified 2026-12-05.** Topic [`0.0.11748265`](https://hashscan.io/testnet/topic/0.0.11748265): seq 1 is a `blocked` 15 HBAR at AMBER, seq 2 is a `swap` of 5 HBAR at AMBER, [tx](https://hashscan.io/testnet/transaction/0x318ca027b17d483cf23fd8f42f5b617846e6c7ed909b7d81df4a0526129d5047). Run it with `pnpm hcs-check`.
+- **Swap outcomes: verified 2026-12-05** with `pnpm vault-paths`. `swap` waits for the receipt before reporting:
+  - `BLOCKED` (soft rule or `insufficient_balance`): HCS seq 6.
+  - `EXECUTED`: [tx](https://hashscan.io/testnet/transaction/0xa9b2a549187a8ff6fc024575248c9fe00dc701faf78e1ec4e5b936e8fb1b705a), HCS seq 7.
+  - `REVERTED on-chain by the vault`: [tx](https://hashscan.io/testnet/transaction/0x6db1008a6a60e41fdcf1cc2efe578a94be984f04ecb53f4019ac81af424c6d21). It is audited as `blocked` with the tx hash and the reason `hard: reverted on-chain by the GuardedVault` (HCS seq 8).
+- **Known wrong entries on test topic `0.0.11748265`.** Sequences 3 and 4 were logged as `swap`, but those txs reverted. That bug was fixed in this change, and HCS messages can't be edited. Create a fresh topic for the demo video.
 - **Vault: deployed and tested.** The contracts are in [`../guardrail-vault`](../guardrail-vault) (`GuardedVault` + `VaultFactory`); addresses are in `deployment.testnet.json`.
 
 ## Layer 3: MCP → MPC → GuardedVault → SaucerSwap

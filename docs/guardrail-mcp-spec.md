@@ -33,14 +33,14 @@ Soft limits are always ≤ hard limits. The MCP can only make the rules stricter
 | 10 | Market signal | Volatility from **mainnet** HBAR (DexScreener), liquidity as price impact on the **testnet** pool we actually trade |
 | 11 | Combining | **Worst-of**: the overall level is the worst signal |
 | 12 | Vault creation | A tiny `VaultFactory.create(agent, limits)` called from the website's "Create" button. The user's MetaMask is the owner |
-| 13 | Audit trail | ~~HCS topic~~. **Vault events**: `GuardedSwap` carries the risk level and a reason code on-chain. Blocked decisions go to a local MCP log (see §8) |
+| 13 | Audit trail | **Both**: (1) every swap and every blocked trade is published to an **HCS topic** through Nick's `submitDecision` (mpc-server, merged in PR #7); (2) the vault emits `GuardedSwap` with the risk level and a reason code. A local JSONL log (`~/.guardrail/decisions.jsonl`) keeps everything, dry-runs included |
 | 14 | Demo | The `DEMO_SCENARIO` env var swaps in a recorded bad headline or price spike, labelled as a demo in every output and log |
 | 15 | Stack | TypeScript, `@modelcontextprotocol/sdk`, viem on Hashio JSON-RPC, Foundry for contracts. Lives in this repo as `packages/mcp` and `packages/contracts` |
 | 16 | Limit units | **Per-token amounts**, with no oracle: `maxTradeIn[token]`, `dailyCapIn[token]` |
 | 17 | HBAR form | The vault holds **native HBAR** + USDC. Swaps use the router's `swapExactETHForTokens` / `swapExactTokensForETH`, so only USDC needs HTS association |
 | 18 | Soft source | Soft limits = hard limits **read live from the vault** × level multiplier. No second config |
 | 19 | Bypass risk | Accepted and documented (see §9) |
-| 20 | HCS key | Dropped together with HCS. Nick's signer has no RPC access, and the MPC key signs EVM transactions only (an HCS message is a native Hedera transaction). The MCP holds no key |
+| 20 | HCS key | The signer holds the Hedera operator key (`HEDERA_OPERATOR_ID/KEY`, `HEDERA_TOPIC_ID`) and publishes for the wallet (`POST /wallets/:id/log`, API-key auth, ≤30/min, ≤1024 bytes). The MCP holds no key |
 | 21 | Gas | The website's "Create" transaction also sends ~5 testnet HBAR to the agent address |
 | 22 | Tools | 5 tools (see §5) |
 | 23 | Thresholds | See §4. All values live in a config file |
@@ -131,7 +131,7 @@ Each signal returns GREEN, AMBER or RED. The overall level is the **worst** of t
 | `get_news` | optional `scope` (`hedera`/`market`) | Scored headlines (title, source, time, matched keywords, severity) |
 | `get_risk` | none | Overall level, each signal's level, the reasons, and the current soft limits |
 | `quote` | `side`, `amountIn` | Expected out, price impact, and the soft verdict (allowed or blocked, plus the max allowed size) |
-| `swap` | `side`, `amountIn`, `maxSlippageBps` | Runs the policy. If allowed: builds `vault.swap(..., riskLevel, reasonCode)`, prepares the EIP-1559 tx, MPC-signs it with `signTransaction`, broadcasts it, and returns the tx hash. If blocked: returns the reason and max size and writes a local log line. In dry-run mode it returns the unsigned tx |
+| `swap` | `side`, `amountIn`, `maxSlippageBps` | Runs the policy. If allowed: builds `vault.swap(..., riskLevel, reasonCode)`, prepares the EIP-1559 tx, MPC-signs it with `signTransaction`, broadcasts it, publishes the decision with `submitDecision`, and returns the tx hash + `auditLog {topicId, sequence}`. If blocked: returns the reason and max size and publishes a `blocked` decision. In dry-run mode it returns the unsigned tx (not published) |
 | `vault_status` | none | Balances, hard limits, daily spend left, paused flag |
 
 ## 6. Module layout (`packages/mcp`)
@@ -234,7 +234,7 @@ Source of truth: `docs/mpc-signer-integration.md` on `feat/mpc-server`. In summa
 ## 9. Threat model and known gaps
 
 - **Soft-rule bypass.** The soft rules live only in the MCP. An agent that reads `agent-credentials.json` and calls the signer directly skips them. The on-chain hard limits are the backstop by design. Fix for Cannes: run the soft rules, or check an MCP attestation, inside the signer's existing `evaluatePolicies()` seam, which runs before the server contributes to any signature.
-- **Audit trail.** Only executed swaps are on-chain, as `GuardedSwap` events. Blocked decisions live in the MCP's local log.
+- **Audit trail.** Swaps and blocked trades go to HCS through the signer; swaps also emit `GuardedSwap` from the vault. An HCS publish failure never hides the trade result; the MCP returns `auditLog.error` instead.
 - **Prompt injection through news.** Scoring is deterministic keyword matching, not an LLM, so a crafted headline can at most raise the risk level, never loosen limits.
 - **Mainnet/testnet mismatch.** The risk signal reflects real HBAR markets, while execution happens in a testnet pool with a different price.
 - **Demo fixtures.** Any decision made under `DEMO_SCENARIO` is marked `demo: true` in tool output and in the local log.
@@ -246,13 +246,12 @@ Source of truth: `docs/mpc-signer-integration.md` on `feat/mpc-server`. In summa
 3. `DEMO_SCENARIO=bad_news`: the same request is **blocked at AMBER**. The agent explains and downsizes to 25%.
 4. `DEMO_SCENARIO=hack`: **RED**, so buys are blocked and the agent exits to USDC.
 5. Try to exceed the hard cap directly. The **contract reverts**: the on-chain backstop.
-6. Show the vault's `GuardedSwap` events on HashScan as the public audit trail.
+6. Show the HCS decision topic (blocked and executed decisions) and the vault's `GuardedSwap` events on HashScan as the public audit trail.
 
 ## 11. Out of scope (Cannes ideas)
 
 - Uniswap (v4 hook layer, Trading API).
 - Signer-side attestation of MCP decisions, in the `evaluatePolicies()` seam.
-- An HCS audit topic, through a small log service.
 - Human approval through Hedera scheduled transactions.
 - ENSv2 policies, World ID approval, 1inch Aqua tools.
 - An autonomous agent runtime (issue #3).

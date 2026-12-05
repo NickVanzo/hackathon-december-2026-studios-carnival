@@ -217,6 +217,127 @@ describe('POST /wallets', () => {
   );
 });
 
+describe('GET /wallets', () => {
+  let tmpRoot: string;
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    tmpRoot = await mkdtemp(path.join(process.env['TMPDIR'] ?? '/tmp', 'mpc-list-'));
+    app = await buildApp(
+      {
+        masterKey: randomBytes(32),
+        port: 0,
+        dataDir: path.join(tmpRoot, 'data'),
+        dashboardOrigin: DASHBOARD_ORIGIN,
+        hedera: null,
+      },
+      { logger: false },
+    );
+  });
+
+  afterEach(async () => {
+    await app.close();
+    await rm(tmpRoot, { recursive: true, force: true });
+  });
+
+  async function listWallets(query: string) {
+    return app.inject({ method: 'GET', url: `/wallets${query}` });
+  }
+
+  it(
+    "lists one owner's wallets oldest first and leaves out other owners' wallets",
+    async () => {
+      const owner = privateKeyToAccount(generatePrivateKey());
+      const other = privateKeyToAccount(generatePrivateKey());
+      const first = await createWallet(app, owner);
+      await createWallet(app, other);
+      const second = await createWallet(app, owner);
+
+      const response = await listWallets(`?owner=${owner.address}`);
+
+      expect(response.statusCode).toBe(200);
+      const { wallets } = response.json<{ wallets: { walletId: string }[] }>();
+      expect(wallets.map((wallet) => wallet.walletId)).toEqual([first.walletId, second.walletId]);
+    },
+    CEREMONY_TIMEOUT_MS,
+  );
+
+  it(
+    'matches the owner address in lowercase',
+    async () => {
+      const owner = privateKeyToAccount(generatePrivateKey());
+      const created = await createWallet(app, owner);
+
+      const response = await listWallets(`?owner=${owner.address.toLowerCase()}`);
+
+      expect(response.json()).toEqual({
+        wallets: [
+          {
+            walletId: created.walletId,
+            address: created.address,
+            createdAt: expect.any(String),
+          },
+        ],
+      });
+    },
+    CEREMONY_TIMEOUT_MS,
+  );
+
+  it(
+    'returns an empty list for an unknown owner',
+    async () => {
+      await createWallet(app);
+      const stranger = privateKeyToAccount(generatePrivateKey());
+
+      const response = await listWallets(`?owner=${stranger.address}`);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ wallets: [] });
+    },
+    CEREMONY_TIMEOUT_MS,
+  );
+
+  it('returns an empty list before any wallet has been created', async () => {
+    const owner = privateKeyToAccount(generatePrivateKey());
+
+    const response = await listWallets(`?owner=${owner.address}`);
+
+    expect(response.json()).toEqual({ wallets: [] });
+  });
+
+  it('exposes only walletId, address and createdAt for each wallet', async () => {
+    const owner = privateKeyToAccount(generatePrivateKey());
+    await createWallet(app, owner);
+
+    const response = await listWallets(`?owner=${owner.address}`);
+
+    const { wallets } = response.json<{ wallets: Record<string, unknown>[] }>();
+    expect(Object.keys(wallets[0] ?? {}).toSorted()).toEqual(['address', 'createdAt', 'walletId']);
+    expect(response.body).not.toContain('apiKeyHash');
+    expect(response.body).not.toContain('publicKey');
+  });
+
+  it.each([
+    ['a missing owner', ''],
+    ['an empty owner', '?owner='],
+    ['a malformed address', '?owner=0x1234'],
+    ['a non-hex owner', '?owner=not-an-address'],
+    [
+      'an unknown query parameter',
+      `?owner=${privateKeyToAccount(generatePrivateKey()).address}&x=1`,
+    ],
+    [
+      'a repeated owner parameter',
+      `?owner=${privateKeyToAccount(generatePrivateKey()).address}&owner=0x1`,
+    ],
+  ])('answers %s with 400 invalid_request', async (_label, query) => {
+    const response = await listWallets(query);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid_request' });
+  });
+});
+
 describe('CORS', () => {
   let tmpRoot: string;
   let app: FastifyInstance;

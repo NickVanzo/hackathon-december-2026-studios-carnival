@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { toHex, type Hex } from 'viem';
+import { getAddress, toHex, type Address, type Hex } from 'viem';
 
 import { WalletNotFoundError, WalletStore, type WalletRecord } from '#src/wallets/store.ts';
 
@@ -21,6 +21,10 @@ function makeRecord(id: string = randomUUID()): WalletRecord {
     apiKeyHash: 'a'.repeat(64),
     createdAt: '2026-12-05T10:00:00.000Z',
   };
+}
+
+function recordFor(owner: Address, createdAt: string): WalletRecord {
+  return { ...makeRecord(), ownerAddress: owner, createdAt };
 }
 
 describe('WalletStore', () => {
@@ -136,5 +140,52 @@ describe('WalletStore', () => {
     const otherStore = new WalletStore(dataDir, randomBytes(32));
 
     await expect(otherStore.loadServerShare(record.id)).rejects.toThrow(/decryption failed/);
+  });
+
+  describe('listByOwner', () => {
+    const OWNER = getAddress('0x00000000000000000000000000000000000000aa');
+    const OTHER_OWNER = getAddress('0x00000000000000000000000000000000000000bb');
+
+    it("returns only that owner's records, sorted by createdAt ascending", async () => {
+      const newer = recordFor(OWNER, '2026-12-05T12:00:00.000Z');
+      const older = recordFor(OWNER, '2026-12-05T09:00:00.000Z');
+      const someoneElses = recordFor(OTHER_OWNER, '2026-12-05T10:00:00.000Z');
+      await store.save(newer, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+      await store.save(someoneElses, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+      await store.save(older, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+
+      expect(await store.listByOwner(OWNER)).toEqual([older, newer]);
+    });
+
+    it('matches the owner case-insensitively', async () => {
+      const record = recordFor(OWNER, '2026-12-05T09:00:00.000Z');
+      await store.save(record, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+
+      const lowerCase = OWNER.toLowerCase() as Address;
+      const upperCase = `0x${OWNER.slice(2).toUpperCase()}` as Address;
+      expect(await store.listByOwner(lowerCase)).toEqual([record]);
+      expect(await store.listByOwner(upperCase)).toEqual([record]);
+    });
+
+    it('returns an empty list for an owner with no wallets', async () => {
+      const otherRecord = recordFor(OTHER_OWNER, '2026-12-05T09:00:00.000Z');
+      await store.save(otherRecord, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+
+      expect(await store.listByOwner(OWNER)).toEqual([]);
+    });
+
+    it('ignores data-dir entries whose names are not wallet ids', async () => {
+      const record = recordFor(OWNER, '2026-12-05T09:00:00.000Z');
+      await store.save(record, SERVER_SHARE, USER_SHARE_ENCRYPTED);
+      await mkdir(path.join(dataDir, 'not-a-uuid'));
+      await writeFile(path.join(dataDir, 'notes.txt'), 'stray file');
+      await mkdir(path.join(dataDir, randomUUID()));
+
+      expect(await store.listByOwner(OWNER)).toEqual([record]);
+    });
+
+    it('returns an empty list when the data directory does not exist', async () => {
+      expect(await store.listByOwner(OWNER)).toEqual([]);
+    });
   });
 });

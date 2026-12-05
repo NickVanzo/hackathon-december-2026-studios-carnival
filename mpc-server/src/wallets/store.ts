@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Address, Hex } from 'viem';
@@ -117,8 +117,40 @@ export class WalletStore {
     return decryptAtRest(this.#masterKey, blob, serverShareAad(id));
   }
 
+  /**
+   * Lists the wallets created by an owner, oldest first.
+   *
+   * Data-dir entries whose names are not wallet ids are skipped.
+   *
+   * @param ownerAddress - Owner address; compared case-insensitively.
+   * @returns The owner's records sorted by `createdAt` ascending. Empty when the data directory
+   *   does not exist or the owner has no wallets.
+   */
+  async listByOwner(ownerAddress: Address): Promise<WalletRecord[]> {
+    const wanted = ownerAddress.toLowerCase();
+    const records = await Promise.all((await this.#walletIds()).map((id) => this.get(id)));
+    return records
+      .filter(
+        (record): record is WalletRecord =>
+          record !== null && record.ownerAddress.toLowerCase() === wanted,
+      )
+      .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
   #walletDir(id: string): string {
     return path.join(this.#dataDir, id);
+  }
+
+  async #walletIds(): Promise<string[]> {
+    try {
+      const entries = await readdir(this.#dataDir);
+      return entries.filter(isValidId);
+    } catch (error) {
+      if (isErrnoCode(error, 'ENOENT')) {
+        return [];
+      }
+      throw error;
+    }
   }
 }
 

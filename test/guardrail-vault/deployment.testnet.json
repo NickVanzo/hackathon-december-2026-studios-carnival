@@ -1,0 +1,14 @@
+{
+  "factory": "0x736f93f5515fcfdd2910969039fd592f9a8b642d",
+  "vault": "0x869Ad6296F8c1612a9fc9F157435E920Fc479829",
+  "owner": "0xB6F1f37b82dD3A83bd31405F90868ba304b6019d",
+  "agent": "0xeE69AFbc2bb06be77DB619cCCBF312CAA1418fBd",
+  "limits": [
+    "2000000000",
+    "5000000000",
+    "50000000",
+    "100000000"
+  ],
+  "maxSlippageBps": 300,
+  "vaultAbi": "out/GuardedVault.sol/GuardedVault.json"
+}

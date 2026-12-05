@@ -29,7 +29,8 @@ const { signature, serializedSignedTransaction } = await signTransaction({
   claims a different digest.
 - On a non-2xx response it throws `SigningError` with `status` and `code`:
   - `401 unauthorized`: bad API key
-  - `403 policy_denied`: blocked by a server-side rule; the body also carries `rule` and `reason`
+  - `403 policy_denied`: blocked by a server-side rule (no server-side rules exist yet; your soft
+    guardrails stay in the MCP)
   - `404`: unknown wallet, or the session expired after 60 s
   - `422 signature_mismatch`: wrong shard for this wallet
   - `429 too_many_sessions`: more than 5 signings in flight for one wallet

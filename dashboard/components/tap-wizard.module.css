@@ -35,3 +35,25 @@
   font-size: 12px;
   color: var(--muted);
 }
+.soft h4 { margin: 20px 0 8px; }
+.soft > p { max-width: 72ch; margin: 0 0 12px; font-size: 13px; }
+.presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.preset {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.preset strong { font-size: 15px; font-weight: 500; }
+.preset span { font-size: 12px; color: var(--muted); }
+.preset:hover { border-color: rgba(159, 231, 223, 0.4); }
+.chosen { border-color: rgba(159, 231, 223, 0.6); background: rgba(159, 231, 223, 0.08); }
+.signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.settings { display: grid; gap: 12px; margin-top: 12px; }
+.settings input { width: 96px; }

@@ -106,7 +106,7 @@ function ExtensionCard({ extension, options, onChange, editing, onEditing }: Ext
           />
         )}
       </div>
-      <p className="muted">{extension.detail}</p>
+      <p className="muted">{extension.explain}</p>
       {on && (
         <dl className="kv">
           <SettingRows
@@ -228,7 +228,7 @@ function SettingRows({
     <>
       {settings.map((setting) => (
         <Fragment key={setting.key}>
-          <dt>{setting.label}</dt>
+          <dt title={setting.help}>{setting.label}</dt>
           <dd>
             {editing ? (
               <input

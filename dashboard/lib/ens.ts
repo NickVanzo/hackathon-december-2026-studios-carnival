@@ -43,6 +43,11 @@ export function checkLabel(raw: string): { label: string; error: null } | { labe
   return { label, error: null };
 }
 
+/** The label used when the owner has not picked one: the first 8 hex digits of their address. */
+export function defaultLabel(owner: string): string {
+  return owner.toLowerCase().replace(/^0x/, "").slice(0, 8);
+}
+
 /** `<code>.mcp.<label>.<parent>` → `<label>`, or null when the name has another shape. */
 export function labelFromName(name: string): string | null {
   const parts = name.split(".");

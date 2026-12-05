@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { WalletCards } from "@/components/wallet-cards";
-import { checkLabel, getEnsParent, useEnsLabel } from "@/lib/ens";
+import { checkLabel, defaultLabel, getEnsParent, useEnsLabel } from "@/lib/ens";
 import { type CreateWalletState, useCreateWallet } from "@/lib/use-create-wallet";
 import { usePolicies } from "@/lib/use-policies";
 import { useWallets } from "@/lib/use-wallets";
@@ -19,37 +19,62 @@ function WalletHeader({ wallet }: { readonly wallet: CreateWalletState }) {
   );
 }
 
-/** The owner's ENS label: every agent is named `<code>.mcp.<label>.<parent>` on Sepolia. */
+/**
+ * Agents are named `<code>.mcp.<label>.<parent>` on Sepolia. The label defaults to a short form of the
+ * owner's address, so naming needs no input; the field only lets the owner pick a nicer one.
+ */
 function EnsLabelField({
   value,
+  fallback,
   onChange,
 }: {
   readonly value: string;
+  readonly fallback: string;
   readonly onChange: (next: string) => void;
 }) {
-  const check = checkLabel(value);
+  const custom = value.trim() !== "";
+  const check = checkLabel(custom ? value : fallback);
   return (
-    <label className="field ens-label">
-      <span>Your ENS label (names your agents on Sepolia)</span>
-      <input
-        id="ens-label"
-        value={value}
-        placeholder="alice"
-        maxLength={32}
-        aria-invalid={value !== "" && check.error !== null}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {check.label !== null ? (
-        <small>
-          Agents become{" "}
-          <code>
-            {"<code>"}.mcp.{check.label}.{getEnsParent()}
-          </code>
-        </small>
-      ) : (
-        <small className={value === "" ? undefined : "error"}>{check.error}</small>
-      )}
-    </label>
+    <details className="ens-label">
+      <summary className="muted">
+        Agent names on ENS:{" "}
+        <code>
+          {"<agent>"}.mcp.{check.label ?? fallback}.{getEnsParent()}
+        </code>{" "}
+        (how it works)
+      </summary>
+      <p className="muted">
+        Every agent gets its own ENS name on Sepolia when you press Save to ENS on its card. The name
+        has two parts that change:
+      </p>
+      <ul className="muted">
+        <li>
+          <code>{"<agent>"}</code> identifies one agent. It is generated from the agent&apos;s wallet.
+        </li>
+        <li>
+          <code>{check.label ?? fallback}</code> identifies you, so all your agents sit together.{" "}
+          {custom
+            ? "You chose this label."
+            : "It is the start of your address; you can pick a readable one below."}
+        </li>
+      </ul>
+      <p className="muted">
+        The name stores the agent&apos;s settings, so Claude needs only the name to set itself up, and
+        anyone can look the agent up.
+      </p>
+      <label className="field">
+        <span>Your own label instead of {fallback} (optional)</span>
+        <input
+          id="ens-label"
+          value={value}
+          placeholder={fallback}
+          maxLength={32}
+          aria-invalid={custom && check.error !== null}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {custom && check.error !== null && <small className="error">{check.error}</small>}
+      </label>
+    </details>
   );
 }
 
@@ -60,6 +85,9 @@ export function WalletPanel({ account }: { readonly account: string }) {
   const wallet = useCreateWallet(account, reload);
   const [policyNotice, setPolicyNotice] = useState<string | null>(null);
   const [labelInput, setLabelInput] = useEnsLabel(account, wallets);
+  const fallbackLabel = defaultLabel(account);
+  // An empty field means the automatic label; an invalid custom one blocks saving until fixed.
+  const ensLabel = checkLabel(labelInput.trim() === "" ? fallbackLabel : labelInput).label;
 
   function onPolicyCreated(message: string): void {
     setPolicyNotice(message);
@@ -69,7 +97,7 @@ export function WalletPanel({ account }: { readonly account: string }) {
   return (
     <section>
       <WalletHeader wallet={wallet} />
-      <EnsLabelField value={labelInput} onChange={setLabelInput} />
+      <EnsLabelField value={labelInput} fallback={fallbackLabel} onChange={setLabelInput} />
       {wallet.busy && <p className="muted">Working…</p>}
       {wallet.error !== null && <p className="error">{wallet.error}</p>}
       {policyNotice !== null && <p className="notice">{policyNotice}</p>}
@@ -80,7 +108,7 @@ export function WalletPanel({ account }: { readonly account: string }) {
           account={account}
           wallets={listError === null ? wallets : []}
           vaults={vaults}
-          ensLabel={checkLabel(labelInput).label}
+          ensLabel={ensLabel}
           onPolicyCreated={onPolicyCreated}
         />
       )}

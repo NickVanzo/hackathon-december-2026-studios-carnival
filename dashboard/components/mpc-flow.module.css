@@ -1,0 +1,507 @@
+.flow {
+  --loop: 8s;
+  --ease: cubic-bezier(0.45, 0, 0.55, 1);
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  font-family: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+}
+
+.edge,
+.route {
+  stroke: rgba(216, 246, 242, 0.22);
+  stroke-width: 0.8;
+}
+
+.route {
+  stroke-dasharray: 2 3;
+}
+
+.key {
+  fill: none;
+  stroke: rgba(216, 246, 242, 0.45);
+  stroke-width: 0.9;
+  stroke-dasharray: 3 3;
+}
+
+.glyph {
+  fill: none;
+  stroke: rgba(216, 246, 242, 0.5);
+  stroke-width: 1;
+}
+
+.node,
+.hedera,
+.lock {
+  fill: #030505;
+  stroke: #9fe7df;
+  stroke-width: 1.2;
+}
+
+.hedera,
+.lock {
+  stroke-width: 1;
+}
+
+.wedge {
+  fill: #9fe7df;
+  stroke: #9fe7df;
+  stroke-width: 0.8;
+}
+
+.shackle {
+  fill: none;
+  stroke: #9fe7df;
+  stroke-width: 1;
+}
+
+.label {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  fill: rgba(216, 246, 242, 0.8);
+}
+
+.link {
+  stroke: #9fe7df;
+  stroke-width: 1.4;
+}
+
+.trade,
+.pulse-out,
+.pulse-back,
+.signature,
+.ring,
+.link,
+.ens,
+.confirm,
+.recovery {
+  filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+}
+
+.trade {
+  fill: #ffffff;
+}
+
+.pulse-out,
+.pulse-back {
+  fill: #9fe7df;
+}
+
+.signature {
+  fill: none;
+  stroke: #9fe7df;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ens,
+.recovery,
+.confirm {
+  font-size: 13px;
+  fill: #9fe7df;
+}
+
+.confirm {
+  font-size: 16px;
+}
+
+.deny {
+  font-size: 16px;
+  fill: #ff8a8a;
+}
+
+.count-one,
+.count-two {
+  font-size: 14px;
+  font-weight: 600;
+  fill: #ffffff;
+}
+
+.ring {
+  fill: none;
+  stroke: #9fe7df;
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.appear {
+  animation: appear var(--loop) var(--ease) infinite;
+}
+
+.deny,
+.count-one {
+  animation: flash var(--loop) var(--ease) infinite;
+}
+
+.count-two,
+.confirm {
+  animation: settled var(--loop) var(--ease) infinite;
+}
+
+.link {
+  animation: link-lit var(--loop) var(--ease) infinite;
+}
+
+.ens {
+  animation: ens-in var(--loop) var(--ease) infinite;
+}
+
+.pulse-out {
+  animation: pulse-forward var(--loop) var(--ease) infinite;
+}
+
+.pulse-back {
+  animation: pulse-backward var(--loop) var(--ease) infinite;
+}
+
+.trade {
+  animation: trade var(--loop) var(--ease) infinite;
+}
+
+.signature {
+  animation: signed var(--loop) var(--ease) infinite;
+}
+
+.shackle {
+  animation: unlock var(--loop) var(--ease) infinite;
+}
+
+.lock {
+  animation: lit-lock var(--loop) var(--ease) infinite;
+}
+
+.wedge-signer {
+  animation: wedge-signer var(--loop) var(--ease) infinite;
+}
+
+.wedge-you {
+  animation: wedge-you var(--loop) var(--ease) infinite;
+}
+
+.ring {
+  animation: ring-glow var(--loop) var(--ease) infinite;
+}
+
+.recovery {
+  animation: recover var(--loop) var(--ease) infinite;
+}
+
+@keyframes appear {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  91% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flash {
+  0%,
+  13% {
+    opacity: 0;
+  }
+  16%,
+  32% {
+    opacity: 1;
+  }
+  36%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes settled {
+  0%,
+  81% {
+    opacity: 0;
+  }
+  84%,
+  91% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes link-lit {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  40%,
+  90% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ens-in {
+  0%,
+  37% {
+    opacity: 0;
+  }
+  42%,
+  91% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-forward {
+  0%,
+  37% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  39% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  48% {
+    opacity: 1;
+    transform: translateX(142px);
+  }
+  49%,
+  100% {
+    opacity: 0;
+    transform: translateX(142px);
+  }
+}
+
+@keyframes pulse-backward {
+  0%,
+  49% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  51% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translateX(-142px);
+  }
+  61%,
+  100% {
+    opacity: 0;
+    transform: translateX(-142px);
+  }
+}
+
+@keyframes trade {
+  0%,
+  11% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  13% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  33% {
+    opacity: 1;
+    transform: translate(-29px, 43px);
+  }
+  36% {
+    opacity: 0;
+    transform: translate(-29px, 43px);
+  }
+  37%,
+  69% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-80px, 120px);
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: translate(-80px, 120px);
+  }
+}
+
+@keyframes signed {
+  0%,
+  49% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  58%,
+  91% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes unlock {
+  0%,
+  63% {
+    transform: translateY(0);
+  }
+  69%,
+  100% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes lit-lock {
+  0%,
+  63% {
+    stroke: #9fe7df;
+    filter: none;
+  }
+  69%,
+  100% {
+    stroke: #ffffff;
+    filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+  }
+}
+
+@keyframes wedge-signer {
+  0%,
+  38% {
+    opacity: 0.35;
+    filter: none;
+  }
+  44%,
+  91% {
+    opacity: 0.9;
+    filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+  }
+  96%,
+  100% {
+    opacity: 0.35;
+    filter: none;
+  }
+}
+
+@keyframes wedge-you {
+  0%,
+  73% {
+    opacity: 0.35;
+    filter: none;
+  }
+  78%,
+  91% {
+    opacity: 0.9;
+    filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+  }
+  96%,
+  100% {
+    opacity: 0.35;
+    filter: none;
+  }
+}
+
+@keyframes ring-glow {
+  0%,
+  74% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  78%,
+  91% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes recover {
+  0%,
+  74% {
+    opacity: 0;
+  }
+  78%,
+  91% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appear,
+  .deny,
+  .count-one,
+  .count-two,
+  .confirm,
+  .link,
+  .ens,
+  .pulse-out,
+  .pulse-back,
+  .trade,
+  .signature,
+  .shackle,
+  .lock,
+  .wedge-signer,
+  .wedge-you,
+  .ring,
+  .recovery {
+    animation: none;
+  }
+
+  .deny,
+  .count-one,
+  .pulse-out,
+  .pulse-back,
+  .trade,
+  .ring,
+  .recovery {
+    opacity: 0;
+  }
+
+  .shackle {
+    transform: translateY(-3px);
+  }
+
+  .lock {
+    stroke: #ffffff;
+    filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+  }
+
+  .wedge-signer {
+    opacity: 0.9;
+    filter: drop-shadow(0 0 3px rgba(159, 231, 223, 0.9));
+  }
+
+  .wedge-you {
+    opacity: 0.35;
+  }
+}

@@ -1,9 +1,11 @@
+import { MpcFlow } from "@/components/mpc-flow";
 import styles from "@/components/project-story.module.css";
 
 interface Chapter {
   readonly eyebrow: string;
   readonly title: string;
   readonly body: string;
+  readonly visual?: "mpc-flow";
 }
 
 const CHAPTERS: readonly Chapter[] = [
@@ -20,7 +22,8 @@ const CHAPTERS: readonly Chapter[] = [
   {
     eyebrow: "Keys",
     title: "No single key.",
-    body: "The wallet's key is split into three shares, and every signature needs two. The agent holds one and a co-signer holds another, so a stolen file alone signs nothing. The third is your recovery share.",
+    body: "The agent and the co-signer sign together. Neither can alone.",
+    visual: "mpc-flow",
   },
   {
     eyebrow: "Identity",
@@ -34,12 +37,19 @@ const CHAPTERS: readonly Chapter[] = [
   },
 ];
 
+function chapterClassName(chapter: Chapter): string | undefined {
+  return chapter.visual === undefined
+    ? styles["chapter"]
+    : `${styles["chapter"]} ${styles["split"]}`;
+}
+
 /** The scroll-down story under the hero: one short chapter per screen, then the sponsors. */
 export function ProjectStory() {
   return (
     <div className={styles["story"]}>
       {CHAPTERS.map((chapter) => (
-        <section key={chapter.eyebrow} className={styles["chapter"]}>
+        <section key={chapter.eyebrow} className={chapterClassName(chapter)}>
+          {chapter.visual === "mpc-flow" && <MpcFlow />}
           <div className={styles["reveal"]}>
             <p className={styles["eyebrow"]}>{chapter.eyebrow}</p>
             <h2 className={styles["title"]}>{chapter.title}</h2>

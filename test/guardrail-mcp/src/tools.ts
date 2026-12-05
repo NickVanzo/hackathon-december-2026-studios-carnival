@@ -2,11 +2,10 @@ import { parseUnits } from 'viem';
 
 import { config, legs, type Side } from './config.ts';
 import { logDecision } from './log.ts';
-import { newsSignal } from './news/score.ts';
+import { getNews as newsFromExtension, quote as poolQuote } from './core/extensions.ts';
 import { softLimits, verdict } from './policy/limits.ts';
 import { assessRisk } from './policy/risk.ts';
 import { agentAddress, publishDecision, sendToVault } from './signer.ts';
-import { quote as poolQuote } from './trading/pool.ts';
 import { encodeSwap, hardLimits, vaultBalances } from './trading/vault.ts';
 
 /** Plain functions behind the MCP tools, so scripts and tests can call them directly. */
@@ -17,14 +16,14 @@ function auditReasons(reasons: string[]): string[] {
 }
 
 export async function getNews(scope?: 'hedera' | 'market') {
-  const news = await newsSignal();
-  const headlines = news.headlines.filter((h) => !scope || (scope === 'hedera' ? h.aboutHedera : !h.aboutHedera));
+  const news = await newsFromExtension(scope);
   return {
+    source: 'news extension (guardrail-news MCP)',
     level: news.level,
     reasons: news.reasons,
     windowHours: news.windowHours,
-    count: headlines.length,
-    headlines: headlines.slice(0, 25),
+    count: news.count,
+    headlines: news.headlines,
     failedFeeds: news.failedFeeds,
     demo: news.demo,
   };

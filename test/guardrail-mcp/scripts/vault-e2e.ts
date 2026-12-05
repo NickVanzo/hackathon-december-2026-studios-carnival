@@ -7,6 +7,7 @@ import { decodeErrorResult, decodeEventLog, parseUnits, type Abi, type Address, 
 import { config } from '../src/config.ts';
 import { agentAddress } from '../src/signer.ts';
 import { swap, vaultStatus } from '../src/tools.ts';
+import { closeExtensions } from '../src/core/extensions.ts';
 import { client } from '../src/trading/chain.ts';
 import { encodeSwap, vaultAbi } from '../src/trading/vault.ts';
 
@@ -54,4 +55,5 @@ const looseSlippage = encodeSwap({ tokenIn: 'HBAR', tokenOut: 'USDC', amountInRa
 await tryCall('HARD: minOut = 1 (slippage cap 3%)', agent, looseSlippage, 'SlippageTooLoose');
 const deployment = JSON.parse(await readFile(new URL('../../guardrail-vault/deployment.testnet.json', import.meta.url), 'utf8'));
 await tryCall('HARD: owner (not agent) calls swap', deployment.owner, looseSlippage, 'NotAgent');
-if (failures > 0) process.exit(1);
+if (failures > 0) { await closeExtensions(); process.exit(1); }
+await closeExtensions();

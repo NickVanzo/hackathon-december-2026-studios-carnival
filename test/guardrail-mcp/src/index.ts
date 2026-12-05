@@ -3,8 +3,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 
+import { closeExtensions } from './core/extensions.ts';
 import { getNews, getRisk, quoteTrade, swap, vaultStatus } from './tools.ts';
 
+/** Guardrail CORE: the only component that can act (vault, MPC signing, HCS log). News and Trading are extension MCPs it calls. */
 const server = new McpServer({ name: 'guardrail', version: '0.1.0' });
 
 const side = z.enum(['HBAR->USDC', 'USDC->HBAR']).describe('Trade direction. HBAR->USDC is an exit to the stablecoin.');
@@ -71,5 +73,19 @@ server.registerTool(
   () => run(vaultStatus),
 );
 
-await server.connect(new StdioServerTransport());
-console.error('guardrail MCP running on stdio');
+const transport = new StdioServerTransport();
+await server.connect(transport);
+console.error('guardrail core MCP running on stdio (extensions: news, trading)');
+
+// Stop the extension child processes when the client goes away.
+let stopping = false;
+async function shutdown(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  await closeExtensions().catch(() => {});
+  process.exit(0);
+}
+transport.onclose = () => void shutdown();
+process.stdin.on('close', () => void shutdown());
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());

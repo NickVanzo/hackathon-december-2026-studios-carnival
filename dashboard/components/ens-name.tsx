@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { agentPagePath } from "@/lib/agent-lookup";
 import {
   describeEnsError,
   ensAppUrl,
@@ -118,7 +120,10 @@ export function EnsName({
                 · last update tx ↗
               </a>
             </>
-          )}
+          )}{" "}
+          <Link className="muted" href={agentPagePath(name)}>
+            · Public agent page
+          </Link>
         </p>
       )}
       {changed && (

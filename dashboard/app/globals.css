@@ -219,7 +219,7 @@ button.dot[aria-current="true"] { background: var(--accent); }
 }
 .funds-form .row { justify-content: center; margin: 0; }
 .title-pill { margin-left: 10px; vertical-align: middle; }
-.topbar { display: flex; justify-content: flex-start; }
+.topbar { display: flex; justify-content: flex-start; align-items: center; gap: 16px; }
 .section-head {
   display: flex;
   justify-content: space-between;

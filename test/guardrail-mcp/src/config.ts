@@ -1,0 +1,83 @@
+import type { Address } from 'viem';
+
+/** Risk levels, ordered from safest to most restrictive. */
+export const LEVELS = ['GREEN', 'AMBER', 'RED'] as const;
+export type Level = (typeof LEVELS)[number];
+
+export type Side = 'HBAR->USDC' | 'USDC->HBAR';
+
+const env = process.env;
+
+function num(name: string, fallback: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a number`);
+  return value;
+}
+
+export const config = {
+  rpcUrl: env.HEDERA_RPC ?? 'https://testnet.hashio.io/api',
+  chainId: 296,
+  vault: (env.VAULT || undefined) as Address | undefined,
+  signerUrl: env.SIGNER_URL || undefined,
+  credentialsPath: env.AGENT_CREDENTIALS || undefined,
+  demoScenario: env.DEMO_SCENARIO || undefined,
+  logFile: env.GUARDRAIL_LOG ?? 'guardrail-decisions.jsonl',
+  cacheTtlMs: num('CACHE_TTL_MS', 120_000),
+
+  /** SaucerSwap V1 on Hedera testnet (verified on-chain 2026-12-05). */
+  saucer: {
+    router: '0x0000000000000000000000000000000000004b40' as Address, // 0.0.19264 RouterV3
+    pair: '0x0000000000000000000000000000000000289ab4' as Address, // 0.0.2661044 USDC/WHBAR, token0 = USDC
+  },
+  tokens: {
+    HBAR: { symbol: 'HBAR', address: '0x0000000000000000000000000000000000003ad2' as Address, decimals: 8 }, // WHBAR 0.0.15058
+    USDC: { symbol: 'USDC', address: '0x0000000000000000000000000000000000001549' as Address, decimals: 6 }, // 0.0.5449
+  },
+
+  /** Mainnet SaucerSwap WHBAR/USDC pair on DexScreener, used for the volatility signal. */
+  dexscreenerUrl:
+    'https://api.dexscreener.com/latest/dex/pairs/hedera/0xC5B707348dA504E9Be1bD4E21525459830e7B11d',
+
+  feeds: [
+    { url: 'https://cointelegraph.com/rss/tag/hedera', scope: 'hedera', name: 'Cointelegraph (Hedera)' },
+    { url: 'https://news.google.com/rss/search?q=hedera+hbar&hl=en-US&gl=US&ceid=US:en', scope: 'hedera', name: 'Google News (Hedera)' },
+    { url: 'https://cointelegraph.com/rss', scope: 'market', name: 'Cointelegraph' },
+    { url: 'https://decrypt.co/feed', scope: 'market', name: 'Decrypt' },
+    { url: 'https://www.theblock.co/rss.xml', scope: 'market', name: 'The Block' },
+  ] as const,
+
+  thresholds: {
+    newsWindowHours: num('NEWS_WINDOW_HOURS', 6),
+    marketSevereForAmber: num('MARKET_SEVERE_FOR_AMBER', 3),
+    volAmberPct: num('VOL_AMBER_PCT', 3),
+    volRedPct: num('VOL_RED_PCT', 8),
+    impactAmberPct: num('IMPACT_AMBER_PCT', 1),
+    impactRedPct: num('IMPACT_RED_PCT', 3),
+  },
+
+  /** Share of the hard limits the soft layer allows at each level. */
+  multipliers: { GREEN: 1, AMBER: 0.25, RED: 1 } satisfies Record<Level, number>,
+
+  /**
+   * Hard limits used only when no VAULT is configured (dry-run development).
+   * Human units. With a VAULT, the limits are read from the contract instead.
+   */
+  fallbackHardLimits: {
+    HBAR: { maxTrade: num('HARD_MAX_TRADE_HBAR', 500), dailyCap: num('HARD_DAILY_CAP_HBAR', 2000) },
+    USDC: { maxTrade: num('HARD_MAX_TRADE_USDC', 1000), dailyCap: num('HARD_DAILY_CAP_USDC', 4000) },
+  },
+} as const;
+
+export type TokenKey = keyof typeof config.tokens;
+
+/** Returns the input and output token for a trade direction. */
+export function legs(side: Side): { tokenIn: TokenKey; tokenOut: TokenKey } {
+  return side === 'HBAR->USDC' ? { tokenIn: 'HBAR', tokenOut: 'USDC' } : { tokenIn: 'USDC', tokenOut: 'HBAR' };
+}
+
+/** The most restrictive of several levels. */
+export function worstOf(...levels: Level[]): Level {
+  return levels.reduce<Level>((worst, l) => (LEVELS.indexOf(l) > LEVELS.indexOf(worst) ? l : worst), 'GREEN');
+}

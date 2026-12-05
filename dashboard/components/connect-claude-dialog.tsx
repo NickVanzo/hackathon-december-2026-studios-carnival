@@ -11,18 +11,32 @@ interface Props {
   readonly vault: string;
   readonly walletId: string | undefined;
   readonly options: McpOptions;
+  /** The agent's ENS name, or null. With a name, the command carries only AGENT_NAME and the credentials. */
+  readonly agentName: string | null;
 }
 
 /** Pop-up with the command that connects Claude to a vault's guardrail MCP. */
-export function ConnectClaudeDialog({ open, onClose, vault, walletId, options }: Props) {
+export function ConnectClaudeDialog({
+  open,
+  onClose,
+  vault,
+  walletId,
+  options,
+  agentName,
+}: Props) {
   return (
     <Modal open={open} title="Connect to Claude" onClose={onClose}>
-      <InstallBlock vault={vault} walletId={walletId} options={options} />
+      <InstallBlock vault={vault} walletId={walletId} options={options} agentName={agentName} />
     </Modal>
   );
 }
 
-function InstallBlock({ vault, walletId, options }: Omit<Props, "open" | "onClose">) {
+function InstallBlock({
+  vault,
+  walletId,
+  options,
+  agentName,
+}: Omit<Props, "open" | "onClose">) {
   if (walletId === undefined) {
     return (
       <p className="muted">
@@ -32,6 +46,15 @@ function InstallBlock({ vault, walletId, options }: Omit<Props, "open" | "onClos
     );
   }
   const credentialsFile = `agent-credentials-${walletId}.json`;
-  const command = installCommand(vault, getServerUrl(), credentialsFile, options);
-  return <CopyBlock text={command} />;
+  const command = installCommand(vault, getServerUrl(), credentialsFile, options, agentName);
+  return (
+    <>
+      {agentName !== null && (
+        <p className="muted">
+          The agent loads its extensions, AMBER size, vault and signer from <code>{agentName}</code>.
+        </p>
+      )}
+      <CopyBlock text={command} />
+    </>
+  );
 }

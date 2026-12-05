@@ -186,6 +186,7 @@ describe('signing routes', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
     app = await buildApp(config, { now: () => now, logger: false });
     wallet = await createWallet(app);

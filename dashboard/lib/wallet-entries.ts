@@ -10,6 +10,8 @@ export type WalletEntry =
       readonly agent: string;
       /** undefined when the agent's wallet is not on this signer. */
       readonly walletId: string | undefined;
+      /** The agent's ENS name on the signer's record, or null when it has none. */
+      readonly ensName: string | null;
     }
   | { readonly kind: "wallet"; readonly key: string; readonly wallet: WalletSummary };
 
@@ -30,12 +32,19 @@ export function walletEntries(
       entries.push({ kind: "wallet", key: wallet.walletId, wallet });
     }
     for (const { vault, agent } of own) {
-      entries.push({ kind: "vault", key: vault, vault, agent, walletId: wallet.walletId });
+      entries.push({
+        kind: "vault",
+        key: vault,
+        vault,
+        agent,
+        walletId: wallet.walletId,
+        ensName: wallet.ensName,
+      });
     }
   }
   for (const { vault, agent } of vaults) {
     if (!wallets.some((w) => sameAddress(w.address, agent))) {
-      entries.push({ kind: "vault", key: vault, vault, agent, walletId: undefined });
+      entries.push({ kind: "vault", key: vault, vault, agent, walletId: undefined, ensName: null });
     }
   }
   return entries;

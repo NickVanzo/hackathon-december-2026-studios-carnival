@@ -111,3 +111,61 @@ describe('loadConfig Hedera settings', () => {
     );
   });
 });
+
+describe('loadConfig ENS settings', () => {
+  const WRITER_KEY = 'cd'.repeat(32);
+  const ENS_ENV = { ENS_WRITER_KEY: WRITER_KEY, SIGNER_PUBLIC_URL: 'https://signer.example/' };
+
+  it('is null when ENS_WRITER_KEY is not set', () => {
+    expect(loadConfig({ ...VALID_ENV }).ens).toBeNull();
+  });
+
+  it('reads the key with or without 0x and applies the defaults', () => {
+    const config = loadConfig({ ...VALID_ENV, ...ENS_ENV });
+
+    expect(config.ens).toEqual({
+      writerKey: `0x${WRITER_KEY}`,
+      rpcUrl: 'https://ethereum-sepolia-rpc.publicnode.com',
+      parent: 'carnival.eth',
+      hederaRpcUrl: 'https://testnet.hashio.io/api',
+      signerUrl: 'https://signer.example',
+    });
+    expect(
+      loadConfig({ ...VALID_ENV, ...ENS_ENV, ENS_WRITER_KEY: `0x${WRITER_KEY}` }).ens?.writerKey,
+    ).toBe(`0x${WRITER_KEY}`);
+  });
+
+  it('respects ENS_RPC, ENS_PARENT and HEDERA_RPC', () => {
+    const config = loadConfig({
+      ...VALID_ENV,
+      ...ENS_ENV,
+      ENS_RPC: 'http://localhost:8545',
+      ENS_PARENT: 'Example.ETH',
+      HEDERA_RPC: 'https://hedera.example/api',
+    });
+
+    expect(config.ens?.rpcUrl).toBe('http://localhost:8545');
+    expect(config.ens?.parent).toBe('example.eth');
+    expect(config.ens?.hederaRpcUrl).toBe('https://hedera.example/api');
+  });
+
+  it('rejects a malformed key without echoing it', () => {
+    const env = { ...VALID_ENV, ...ENS_ENV, ENS_WRITER_KEY: 'deadbeef' };
+
+    expect(() => loadConfig(env)).toThrow(/ENS_WRITER_KEY/);
+    expect(() => loadConfig(env)).not.toThrow(/deadbeef/);
+  });
+
+  it('needs an https SIGNER_PUBLIC_URL with the key', () => {
+    expect(() => loadConfig({ ...VALID_ENV, ENS_WRITER_KEY: WRITER_KEY })).toThrow(
+      /SIGNER_PUBLIC_URL/,
+    );
+    expect(() =>
+      loadConfig({ ...VALID_ENV, ...ENS_ENV, SIGNER_PUBLIC_URL: 'http://signer.example' }),
+    ).toThrow(/SIGNER_PUBLIC_URL/);
+  });
+
+  it('rejects an ENS_PARENT that is not a name', () => {
+    expect(() => loadConfig({ ...VALID_ENV, ...ENS_ENV, ENS_PARENT: 'eth' })).toThrow(/ENS_PARENT/);
+  });
+});

@@ -83,6 +83,7 @@ describe('POST /wallets/:id/log', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
     publisher = recordingPublisher();
     app = await buildApp(config, { logger: false, publisher });

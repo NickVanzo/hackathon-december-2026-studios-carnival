@@ -36,20 +36,28 @@ MPC_MASTER_KEY=$(openssl rand -hex 32) DASHBOARD_ORIGIN=http://localhost:5173 pn
 Environment variables, read once at startup. The server exits when a required variable is missing or
 malformed.
 
-| Variable              | Required               | Default                            | Meaning                                                                                                                                   |
-| --------------------- | ---------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `MPC_MASTER_KEY`      | yes                    | none                               | 32 bytes as 64 hex characters. Encrypts the server share. Keep it secret and keep it stable: changing it makes existing wallets unusable. |
-| `PORT`                | no                     | `3000`                             | TCP port to listen on, on all interfaces.                                                                                                 |
-| `DATA_DIR`            | no                     | `data` under the working directory | Directory holding one subdirectory per wallet. Resolved to an absolute path.                                                              |
-| `DASHBOARD_ORIGIN`    | yes                    | none                               | Origin allowed by CORS for the browser-called endpoints, e.g. `http://localhost:5173`.                                                    |
-| `HEDERA_OPERATOR_ID`  | no, with the other two | none                               | Hedera account that publishes decisions, e.g. `0.0.12345`.                                                                                |
-| `HEDERA_OPERATOR_KEY` | no, with the other two | none                               | Operator private key: DER hex starting `302`, or `0x`-prefixed 32-byte ECDSA hex. Never logged or returned.                               |
-| `HEDERA_TOPIC_ID`     | no, with the other two | none                               | Consensus topic that receives decisions, e.g. `0.0.67890`. See [Decision log](#decision-log).                                             |
-| `HEDERA_NETWORK`      | no                     | `testnet`                          | `testnet` or `mainnet`.                                                                                                                   |
+| Variable              | Required               | Default                                       | Meaning                                                                                                                                                                                   |
+| --------------------- | ---------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MPC_MASTER_KEY`      | yes                    | none                                          | 32 bytes as 64 hex characters. Encrypts the server share. Keep it secret and keep it stable: changing it makes existing wallets unusable.                                                 |
+| `PORT`                | no                     | `3000`                                        | TCP port to listen on, on all interfaces.                                                                                                                                                 |
+| `DATA_DIR`            | no                     | `data` under the working directory            | Directory holding one subdirectory per wallet. Resolved to an absolute path.                                                                                                              |
+| `DASHBOARD_ORIGIN`    | yes                    | none                                          | Origin allowed by CORS for the browser-called endpoints, e.g. `http://localhost:5173`.                                                                                                    |
+| `HEDERA_OPERATOR_ID`  | no, with the other two | none                                          | Hedera account that publishes decisions, e.g. `0.0.12345`.                                                                                                                                |
+| `HEDERA_OPERATOR_KEY` | no, with the other two | none                                          | Operator private key: DER hex starting `302`, or `0x`-prefixed 32-byte ECDSA hex. Never logged or returned.                                                                               |
+| `HEDERA_TOPIC_ID`     | no, with the other two | none                                          | Consensus topic that receives decisions, e.g. `0.0.67890`. See [Decision log](#decision-log).                                                                                             |
+| `HEDERA_NETWORK`      | no                     | `testnet`                                     | `testnet` or `mainnet`.                                                                                                                                                                   |
+| `ENS_WRITER_KEY`      | no                     | none                                          | Sepolia private key (64 hex characters, `0x` optional) of the account with write roles on the ENS parent's resolver. Turns ENS on. Never logged or returned. See [ENS names](#ens-names). |
+| `SIGNER_PUBLIC_URL`   | with `ENS_WRITER_KEY`  | none                                          | This server's public `https` URL, written to each agent's `guardrail.signer` record, e.g. `https://mpc.example.com`.                                                                      |
+| `ENS_RPC`             | no                     | `https://ethereum-sepolia-rpc.publicnode.com` | Sepolia JSON-RPC URL for ENS reads and writes.                                                                                                                                            |
+| `ENS_PARENT`          | no                     | `carnival.eth`                                | ENS name the agents' names are created under.                                                                                                                                             |
+| `HEDERA_RPC`          | no                     | `https://testnet.hashio.io/api`               | Hedera JSON-RPC URL used to read a vault's `agent()` and `owner()` before ENS records are written.                                                                                        |
 
-The three `HEDERA_*` variables are all set or all unset. If only some are set, the server exits at
-startup and names the missing ones. If none are set, the server runs and `POST /wallets/:id/log`
+`HEDERA_OPERATOR_ID`, `HEDERA_OPERATOR_KEY` and `HEDERA_TOPIC_ID` are all set or all unset. If
+only some are set, the server exits at startup and names the missing ones. If none are set, the server runs and `POST /wallets/:id/log`
 returns `503 log_unavailable`.
+
+If `ENS_WRITER_KEY` is not set, the server runs and `PUT /wallets/:id/ens` returns
+`503 ens_not_configured`. If it is set, `SIGNER_PUBLIC_URL` is required.
 
 Other scripts:
 
@@ -68,14 +76,19 @@ Issues a single-use challenge for the owner to sign. A challenge expires after 5
 Request:
 
 ```json
-{ "ownerAddress": "0x..." }
+{ "ownerAddress": "0x...", "purpose": "create-wallet" }
 ```
+
+`purpose` is optional: `create-wallet` (the default, for `POST /wallets`) or `update-ens` (for
+`PUT /wallets/:id/ens`). A challenge is accepted only by the route of its purpose.
 
 Response `200`:
 
 ```json
 { "challenge": "MPC Wallet: create wallet\nOwner: 0x...\nNonce: <32 hex>\nExpires: <ISO 8601>" }
 ```
+
+For `update-ens` the first line is `MPC Wallet: update ENS records`.
 
 Errors: `400 invalid_request`.
 
@@ -127,11 +140,19 @@ Response `200`:
 
 ```json
 {
-  "wallets": [{ "walletId": "<uuid>", "address": "0x...", "createdAt": "<ISO 8601>" }]
+  "wallets": [
+    {
+      "walletId": "<uuid>",
+      "address": "0x...",
+      "createdAt": "<ISO 8601>",
+      "ensName": "<code>.mcp.<label>.carnival.eth"
+    }
+  ]
 }
 ```
 
-The list is empty when the owner has no wallets. The response never includes API key hashes,
+`ensName` is present only after the agent's ENS records have been published with
+`PUT /wallets/:id/ens`. The list is empty when the owner has no wallets. The response never includes API key hashes,
 public keys, owner addresses or key shares.
 
 Errors: `400 invalid_request` (`owner` is missing, repeated or not a valid address, or the query has
@@ -275,6 +296,94 @@ Errors:
 - `429 rate_limited`: the wallet has made 30 calls in the last 60 seconds.
 - `502 log_failed`: publishing failed or the receipt did not arrive (a receipt timeout can hide a published message).
 - `503 log_unavailable`: the server has no Hedera configuration.
+
+### 8. `PUT /wallets/:id/ens`
+
+Publishes or updates the agent's ENS records, so the guardrail MCP can be installed with only
+`AGENT_NAME` and `AGENT_CREDENTIALS`. See [ENS names](#ens-names). The owner must sign a challenge
+issued with `"purpose": "update-ens"`, with EIP-191 `personal_sign`.
+
+Request:
+
+```json
+{
+  "ownerAddress": "0x...",
+  "challenge": "<the update-ens challenge text>",
+  "signature": "0x...",
+  "label": "alice",
+  "extensions": "news,trading",
+  "amberSizePct": 25,
+  "vault": "0x..."
+}
+```
+
+| Field          | Rule                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `label`        | One label, 3 to 32 characters after ENS normalisation: `a-z`, `0-9` and inner hyphens        |
+| `extensions`   | `news`, `trading`, `news,trading` or `none`                                                  |
+| `amberSizePct` | Number from 0 to 100                                                                         |
+| `vault`        | The GuardedVault on Hedera testnet whose `agent()` is this wallet and `owner()` is the owner |
+
+Response `200`:
+
+```json
+{ "name": "<code>.mcp.alice.carnival.eth", "txHash": "0x<Sepolia transaction hash>" }
+```
+
+The call returns after the transaction is mined, which takes 10 to 30 seconds. The name is stored
+on the wallet and listed by `GET /wallets`.
+
+Errors:
+
+- `400 invalid_request`: the body does not match the schema.
+- `400 invalid_label`: `label` is not a valid label.
+- `401 invalid_challenge`: unknown, expired, reused or wrongly signed challenge, or one issued for
+  another purpose.
+- `403 not_owner`: the signer is not the wallet's owner.
+- `404 not_found`: unknown wallet.
+- `409 label_taken`: `<label>.carnival.eth` already resolves to another address.
+- `409 name_taken`: the agent's name already resolves to another address.
+- `422 not_a_vault`: no contract at `vault`.
+- `422 vault_agent_mismatch`: the vault's `agent()` is not this wallet.
+- `422 vault_owner_mismatch`: the vault's `owner()` is not the signer.
+- `502 vault_unreadable`: the Hedera RPC call failed.
+- `502 ens_write_failed`: an ENS read, the simulation, the transaction or its receipt failed.
+- `503 ens_not_configured`: the server has no `ENS_WRITER_KEY`.
+
+The challenge is consumed by the call even when it fails, so a retry needs a new one.
+
+## ENS names
+
+When `ENS_WRITER_KEY` is set, each agent can have an ENS name on Sepolia whose records hold its
+MCP configuration:
+
+```
+<code>.mcp.<label>.carnival.eth
+```
+
+- `<label>` is chosen by the owner. `<label>.carnival.eth` gets an address record equal to the
+  owner's address the first time it is used, and from then on only that owner can publish under
+  it.
+- `<code>` is the first 8 hex digits of the wallet id.
+
+Subnames need no registration: the parent's resolver serves any name below it, and writing the
+first record creates the name. One update is one `multicall` transaction to the resolver of
+`ENS_PARENT` (found with `getEnsResolver`), simulated before it is sent. It sets:
+
+| Record                     | Value                                                                   |
+| -------------------------- | ----------------------------------------------------------------------- |
+| ETH address of `<label>…`  | The owner's address, only when the label has no address yet             |
+| ETH address of the agent   | The wallet's address                                                    |
+| `guardrail.extensions`     | `extensions`                                                            |
+| `guardrail.amber-size-pct` | `amberSizePct`                                                          |
+| `guardrail.vault`          | `vault`                                                                 |
+| `guardrail.signer`         | `SIGNER_PUBLIC_URL`                                                     |
+| `agent-context`            | ENSIP-26 plain-text description of the agent and how to install its MCP |
+
+The writer account is an EIP-7702 delegated account, and nodes accept only one pending transaction
+from it. The server therefore runs ENS updates one at a time: each waits for the previous receipt.
+The label check runs in the same slot as the write, so two owners cannot both claim a free label
+through this server. Each update costs the writer Sepolia ETH.
 
 ## Decision log
 

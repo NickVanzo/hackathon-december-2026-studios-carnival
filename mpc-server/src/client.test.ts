@@ -99,6 +99,7 @@ describe('signTransaction', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
     running = await start(config);
     wallet = await createWallet(running.app);
@@ -254,6 +255,7 @@ describe('signing across restarts', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
   });
 
@@ -308,6 +310,7 @@ describe('submitDecision', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
     running = await start(config, { publisher: fakePublisher() });
     wallet = await createWallet(running.app);

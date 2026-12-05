@@ -36,6 +36,8 @@ export const config = {
   vault: (env.VAULT || undefined) as Address | undefined,
   signerUrl: env.SIGNER_URL || undefined,
   credentialsPath: env.AGENT_CREDENTIALS || undefined,
+  /** ENS name the configuration was loaded from (see ens.ts), if any. */
+  agentName: env.AGENT_NAME?.trim() || undefined,
   demoScenario: env.DEMO_SCENARIO || undefined,
   extensions: parseExtensions(env.EXTENSIONS),
   logFile: env.GUARDRAIL_LOG ?? `${env.HOME ?? '.'}/.guardrail/decisions.jsonl`,

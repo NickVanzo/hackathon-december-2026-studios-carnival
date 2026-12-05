@@ -170,3 +170,44 @@ describe('ChallengeStore.verifyAndConsume', () => {
     expect(await store.verifyAndConsume(signer.address, challenge, right)).toBe(false);
   });
 });
+
+describe('ChallengeStore purposes', () => {
+  it('names the ENS purpose on the first line', () => {
+    const challenge = new ChallengeStore(makeClock().read).issue(
+      newAccount().address,
+      'update-ens',
+    );
+
+    expect(challenge).toMatch(/^MPC Wallet: update ENS records\nOwner: /);
+  });
+
+  it('accepts a challenge only for the purpose it was issued for', async () => {
+    const store = new ChallengeStore(makeClock().read);
+    const signer = newAccount();
+    const forEns = store.issue(signer.address, 'update-ens');
+    const forWallet = store.issue(signer.address);
+
+    expect(
+      await store.verifyAndConsume(signer.address, forEns, await signChallenge(signer, forEns)),
+    ).toBe(false);
+    expect(
+      await store.verifyAndConsume(
+        signer.address,
+        forWallet,
+        await signChallenge(signer, forWallet),
+        'update-ens',
+      ),
+    ).toBe(false);
+  });
+
+  it('accepts an ENS challenge for the ENS purpose', async () => {
+    const store = new ChallengeStore(makeClock().read);
+    const signer = newAccount();
+    const challenge = store.issue(signer.address, 'update-ens');
+    const signature = await signChallenge(signer, challenge);
+
+    expect(await store.verifyAndConsume(signer.address, challenge, signature, 'update-ens')).toBe(
+      true,
+    );
+  });
+});

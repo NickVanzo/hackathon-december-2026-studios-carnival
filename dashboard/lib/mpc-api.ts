@@ -15,6 +15,8 @@ export interface WalletSummary {
   readonly walletId: string;
   readonly address: string;
   readonly createdAt: string;
+  /** The agent's ENS name, once its records have been published. */
+  readonly ensName: string | null;
 }
 
 export interface CreateWalletRequest {
@@ -47,9 +49,17 @@ export function getServerUrl(): string {
   return process.env.NEXT_PUBLIC_MPC_SERVER_URL ?? DEFAULT_SERVER_URL;
 }
 
-export async function requestChallenge(ownerAddress: string): Promise<string> {
+/** What the signed challenge authorises: creating a wallet, or updating an agent's ENS records. */
+export type ChallengePurpose = "create-wallet" | "update-ens";
+
+export async function requestChallenge(
+  ownerAddress: string,
+  purpose: ChallengePurpose = "create-wallet",
+): Promise<string> {
   const context = "POST /auth/challenge";
-  const payload = await request("/auth/challenge", postJson({ ownerAddress }), context);
+  // The default purpose is left out, so wallet creation also works against a signer without ENS support.
+  const body = purpose === "create-wallet" ? { ownerAddress } : { ownerAddress, purpose };
+  const payload = await request("/auth/challenge", postJson(body), context);
   return readString(payload, "challenge", context);
 }
 
@@ -75,11 +85,39 @@ export async function listWallets(owner: string): Promise<WalletSummary[]> {
   return entries.map((entry) => parseWalletSummary(entry, context));
 }
 
+export interface PublishEnsRequest {
+  readonly ownerAddress: string;
+  readonly challenge: string;
+  readonly signature: string;
+  readonly label: string;
+  readonly extensions: string;
+  readonly amberSizePct: number;
+  readonly vault: string;
+}
+
+export interface PublishedEns {
+  readonly name: string;
+  readonly txHash: string;
+}
+
+/** Publishes or updates the agent's ENS records. Resolves once the Sepolia transaction is mined. */
+export async function publishEns(walletId: string, input: PublishEnsRequest): Promise<PublishedEns> {
+  const context = "PUT /wallets/:id/ens";
+  const payload = await request(
+    `/wallets/${encodeURIComponent(walletId)}/ens`,
+    { ...postJson(input), method: "PUT" },
+    context,
+  );
+  return { name: readString(payload, "name", context), txHash: readString(payload, "txHash", context) };
+}
+
 function parseWalletSummary(entry: unknown, context: string): WalletSummary {
+  const ensName = readField(entry, "ensName", context);
   return {
     walletId: readString(entry, "walletId", context),
     address: readString(entry, "address", context),
     createdAt: readString(entry, "createdAt", context),
+    ensName: typeof ensName === "string" ? ensName : null,
   };
 }
 

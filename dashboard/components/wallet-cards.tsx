@@ -18,11 +18,13 @@ interface Props {
   readonly account: string;
   readonly wallets: WalletSummary[] | null;
   readonly vaults: VaultSummary[] | null;
+  /** The owner's ENS label, or null while it is empty or invalid. */
+  readonly ensLabel: string | null;
   readonly onPolicyCreated: (message: string) => void;
 }
 
 /** The agent wallets as a table, then the selected wallet's card in a carousel below it. */
-export function WalletCards({ account, wallets, vaults, onPolicyCreated }: Props) {
+export function WalletCards({ account, wallets, vaults, ensLabel, onPolicyCreated }: Props) {
   const vaultStates = useVaultStates(vaults);
   const [selected, setSelected] = useState(0);
   const [funds, setFunds] = useState<VaultEntry | null>(null);
@@ -40,6 +42,7 @@ export function WalletCards({ account, wallets, vaults, onPolicyCreated }: Props
       <EntryCard
         entry={entry}
         account={account}
+        ensLabel={ensLabel}
         vaultStates={vaultStates}
         onPolicyCreated={onPolicyCreated}
       />
@@ -75,11 +78,13 @@ export function WalletCards({ account, wallets, vaults, onPolicyCreated }: Props
 function EntryCard({
   entry,
   account,
+  ensLabel,
   vaultStates,
   onPolicyCreated,
 }: {
   readonly entry: WalletEntry;
   readonly account: string;
+  readonly ensLabel: string | null;
   readonly vaultStates: VaultStates;
   readonly onPolicyCreated: (message: string) => void;
 }) {
@@ -93,6 +98,8 @@ function EntryCard({
       vault={entry.vault}
       agent={entry.agent}
       walletId={entry.walletId}
+      ensName={entry.ensName}
+      ensLabel={ensLabel}
       state={state}
       readError={error}
       onRefresh={() => vaultStates.refresh(entry.vault, entry.agent)}

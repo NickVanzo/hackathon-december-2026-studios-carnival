@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Address, Hex } from 'viem';
@@ -12,6 +12,8 @@ export type WalletRecord = {
   publicKey: Hex;
   apiKeyHash: string;
   createdAt: string;
+  /** The agent's ENS name, once its records have been published. */
+  ensName?: string;
 };
 
 /** Thrown when no wallet exists for the requested id. */
@@ -96,6 +98,27 @@ export class WalletStore {
       return null;
     }
     return JSON.parse(raw.toString('utf8')) as WalletRecord;
+  }
+
+  /**
+   * Records the ENS name published for a wallet. Replaces `wallet.json` atomically.
+   *
+   * @param id - Wallet id.
+   * @param ensName - The normalised ENS name.
+   * @returns The updated record.
+   * @throws {WalletNotFoundError} When the id is not a UUID v4 or no wallet exists for it.
+   */
+  async setEnsName(id: string, ensName: string): Promise<WalletRecord> {
+    const record = await this.get(id);
+    if (record === null) {
+      throw new WalletNotFoundError();
+    }
+    const updated: WalletRecord = { ...record, ensName };
+    const file = path.join(this.#walletDir(id), WALLET_FILE);
+    const temporary = `${file}.tmp`;
+    await writeFile(temporary, JSON.stringify(updated), { mode: FILE_MODE });
+    await rename(temporary, file);
+    return updated;
   }
 
   /**

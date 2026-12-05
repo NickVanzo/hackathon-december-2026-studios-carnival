@@ -66,14 +66,26 @@ export function envFor(options: McpOptions): [string, string][] {
   return env;
 }
 
-/** The command that installs the guardrail core MCP for one vault in Claude Code. */
-export function installCommand(vault: string, signerUrl: string, credentialsFile: string, options: McpOptions): string {
-  const env: [string, string][] = [
-    ["VAULT", vault],
-    ["SIGNER_URL", signerUrl],
-    ["AGENT_CREDENTIALS", `$HOME/Downloads/${credentialsFile}`],
-    ...envFor(options),
-  ];
+/** Env vars the agent's ENS records replace when it has a name (see test/guardrail-mcp/src/ens.ts). */
+const ENS_SUPPLIED = new Set(["EXTENSIONS", "AMBER_SIZE_PCT", "VAULT", "SIGNER_URL"]);
+
+/**
+ * The command that installs the guardrail core MCP for one vault in Claude Code. With an ENS name,
+ * the MCP reads the extensions, AMBER size, vault and signer from the name's records, so the command
+ * carries only AGENT_NAME, the credentials and the settings ENS does not hold.
+ */
+export function installCommand(
+  vault: string,
+  signerUrl: string,
+  credentialsFile: string,
+  options: McpOptions,
+  agentName: string | null = null,
+): string {
+  const credentials: [string, string] = ["AGENT_CREDENTIALS", `$HOME/Downloads/${credentialsFile}`];
+  const env: [string, string][] =
+    agentName === null
+      ? [["VAULT", vault], ["SIGNER_URL", signerUrl], credentials, ...envFor(options)]
+      : [["AGENT_NAME", agentName], credentials, ...envFor(options).filter(([k]) => !ENS_SUPPLIED.has(k))];
   return ["claude mcp add guardrail \\", ...env.map(([k, v]) => `  -e ${k}=${v} \\`), `  -- npx -y ${MCP_PACKAGE}`].join("\n");
 }
 

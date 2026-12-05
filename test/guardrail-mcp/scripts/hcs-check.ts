@@ -1,5 +1,5 @@
 // Blocked + allowed trade through the vault, each published to the HCS decision log via Nick's submitDecision.
-// Usage: VAULT=... SIGNER_URL=... AGENT_CREDENTIALS=... DEMO_SCENARIO=bad_news pnpm hcs-check
+// Usage: VAULT=... SIGNER_URL=... AGENT_SHARES=... DEMO_SCENARIO=bad_news pnpm hcs-check
 import { swap } from '../src/tools.ts';
 import { closeExtensions } from '../src/core/extensions.ts';
 

@@ -164,7 +164,7 @@ src/
 
 | Var | Purpose |
 |---|---|
-| `AGENT_CREDENTIALS` | Path to `agent-credentials.json` (`{walletId, address, apiKey, keyshare}`, about 330 KB, file mode 600), downloaded from the website at create. Replaces `AGENT_SHARD` |
+| `AGENT_SHARES` | Path to `agent-shares.json` (`{walletId, address, apiKey, keyshare}`, about 330 KB, file mode 600), downloaded from the website at create. Replaces `AGENT_SHARD` |
 | `VAULT` | The user's `GuardedVault` address |
 | `SIGNER_URL` | Nick's MPC signer. If unset, the MCP runs in dry-run mode |
 | `HEDERA_RPC` | Default `https://testnet.hashio.io/api` |
@@ -174,7 +174,7 @@ src/
 
 ```
 claude mcp add guardrail \
-  -e AGENT_CREDENTIALS=$HOME/.guardrail/agent-credentials.json \
+  -e AGENT_SHARES=$HOME/.guardrail/agent-shares.json \
   -e VAULT=0x... -e SIGNER_URL=https://... \
   -- npx -y @studios-carnival/guardrail-mcp
 ```
@@ -237,7 +237,7 @@ Source of truth: `docs/mpc-signer-integration.md` on `feat/mpc-server`. In summa
 
 ## 9. Threat model and known gaps
 
-- **Soft-rule bypass.** The soft rules live only in the MCP. An agent that reads `agent-credentials.json` and calls the signer directly skips them. The on-chain hard limits are the backstop by design. Fix for Cannes: run the soft rules, or check an MCP attestation, inside the signer's existing `evaluatePolicies()` seam, which runs before the server contributes to any signature.
+- **Soft-rule bypass.** The soft rules live only in the MCP. An agent that reads `agent-shares.json` and calls the signer directly skips them. The on-chain hard limits are the backstop by design. Fix for Cannes: run the soft rules, or check an MCP attestation, inside the signer's existing `evaluatePolicies()` seam, which runs before the server contributes to any signature.
 - **Audit trail.** Swaps and blocked trades go to HCS through the signer; swaps also emit `GuardedSwap` from the vault. An HCS publish failure never hides the trade result; the MCP returns `auditLog.error` instead.
 - **Prompt injection through news.** Scoring is deterministic keyword matching, not an LLM, so a crafted headline can at most raise the risk level, never loosen limits.
 - **Mainnet/testnet mismatch.** The risk signal reflects real HBAR markets, while execution happens in a testnet pool with a different price.
@@ -245,7 +245,7 @@ Source of truth: `docs/mpc-signer-integration.md` on `feat/mpc-server`. In summa
 
 ## 10. Demo script (video, 2–4 min)
 
-1. Website: connect MetaMask, press "Create". This creates the MPC wallet and the vault, funds the agent, downloads `agent-credentials.json` and shows the `claude mcp add` command.
+1. Website: connect MetaMask, press "Create". This creates the MPC wallet and the vault, funds the agent, downloads `agent-shares.json` and shows the `claude mcp add` command.
 2. Claude Code: "check the risk and buy 200 HBAR worth of USDC". The level is GREEN, the trade goes through, and the tx hash is shown.
 3. `DEMO_SCENARIO=bad_news`: the same request is **blocked at AMBER**. The agent explains and downsizes to 25%.
 4. `DEMO_SCENARIO=hack`: **RED**, so buys are blocked and the agent exits to USDC.

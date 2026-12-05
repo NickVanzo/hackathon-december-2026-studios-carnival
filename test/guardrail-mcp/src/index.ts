@@ -7,7 +7,7 @@ import { closeExtensions } from './core/extensions.ts';
 import { getNews, getRisk, quoteTrade, swap, vaultStatus } from './tools.ts';
 
 /** Guardrail CORE: the only component that can act (vault, MPC signing, HCS log). News and Trading are extension MCPs it calls. */
-const server = new McpServer({ name: 'guardrail', version: '0.1.0' });
+const server = new McpServer({ name: 'guardrail', version: '0.1.2' });
 
 const side = z.enum(['HBAR->USDC', 'USDC->HBAR']).describe('Trade direction. HBAR->USDC is an exit to the stablecoin.');
 const amountIn = z.string().regex(/^\d+(\.\d+)?$/).describe('Amount of the input token, in human units (e.g. "200")');

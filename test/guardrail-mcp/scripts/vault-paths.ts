@@ -1,5 +1,5 @@
 // Regression check for the three swap outcomes against a real vault: soft block (balance), executed, reverted.
-// Usage: VAULT=... SIGNER_URL=... AGENT_CREDENTIALS=... pnpm vault-paths
+// Usage: VAULT=... SIGNER_URL=... AGENT_SHARES=... pnpm vault-paths
 import { swap } from '../src/tools.ts';
 import { closeExtensions } from '../src/core/extensions.ts';
 

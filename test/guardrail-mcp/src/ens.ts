@@ -10,9 +10,11 @@
  *
  * This module must not import ./config.ts: it runs first and writes the environment config.ts reads.
  */
+import { createHash, ECDH } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import { createPublicClient, http, isAddress, isAddressEqual, parseAbi, type Address } from 'viem';
+import { createPublicClient, http, isAddress, isAddressEqual, parseAbi, type Address, type Hex } from 'viem';
+import { publicKeyToAddress } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { normalize } from 'viem/ens';
 
@@ -22,6 +24,12 @@ export const ENS_KEYS = {
   amberSizePct: 'guardrail.amber-size-pct',
   vault: 'guardrail.vault',
   signer: 'guardrail.signer',
+  /** `true` while the owner has paused the agent. The co-signer refuses to sign while it is set. */
+  paused: 'guardrail.paused',
+  /** The MPC wallet's compressed group public key. Its address must be the name's address. */
+  mpcPubkey: 'mpc.pubkey',
+  /** `sha256:<hex>` of the agent's key share, committed at wallet creation. */
+  shareAgent: 'mpc.share.agent',
 } as const;
 
 export type EnsAgentConfig = {
@@ -31,6 +39,9 @@ export type EnsAgentConfig = {
   amberSizePct?: string;
   vault?: Address;
   signer?: string;
+  paused: boolean;
+  mpcPubkey?: string;
+  shareAgent?: string;
 };
 
 const vaultAbi = parseAbi(['function agent() view returns (address)']);
@@ -39,12 +50,15 @@ const vaultAbi = parseAbi(['function agent() view returns (address)']);
 export async function resolveAgentName(rawName: string, env: NodeJS.ProcessEnv = process.env): Promise<EnsAgentConfig> {
   const name = normalize(rawName);
   const ens = createPublicClient({ chain: sepolia, transport: http(env.ENS_RPC ?? 'https://ethereum-sepolia-rpc.publicnode.com') });
-  const [address, extensions, amberSizePct, vault, signer] = await Promise.all([
+  const [address, extensions, amberSizePct, vault, signer, paused, mpcPubkey, shareAgent] = await Promise.all([
     ens.getEnsAddress({ name }),
     ens.getEnsText({ name, key: ENS_KEYS.extensions }),
     ens.getEnsText({ name, key: ENS_KEYS.amberSizePct }),
     ens.getEnsText({ name, key: ENS_KEYS.vault }),
     ens.getEnsText({ name, key: ENS_KEYS.signer }),
+    ens.getEnsText({ name, key: ENS_KEYS.paused }),
+    ens.getEnsText({ name, key: ENS_KEYS.mpcPubkey }),
+    ens.getEnsText({ name, key: ENS_KEYS.shareAgent }),
   ]);
   if (!address) throw new Error(`${name} does not resolve to an address on Sepolia`);
   if (vault && !isAddress(vault)) throw new Error(`${name}: ${ENS_KEYS.vault} is not an address`);
@@ -60,20 +74,58 @@ export async function resolveAgentName(rawName: string, env: NodeJS.ProcessEnv =
     amberSizePct: amberSizePct || undefined,
     vault: (vault || undefined) as Address | undefined,
     signer: signer || undefined,
+    paused: paused?.trim().toLowerCase() === 'true',
+    mpcPubkey: mpcPubkey || undefined,
+    shareAgent: shareAgent || undefined,
   };
 }
 
-/** Checks the name belongs to this agent: same address as the local credentials, and the vault's agent. */
+/** The Ethereum address of a 33-byte compressed secp256k1 public key. Throws when it is not one. */
+export function addressOfCompressedKey(compressed: string): Address {
+  if (!/^0x0[23][0-9a-fA-F]{64}$/.test(compressed)) throw new Error('not a compressed secp256k1 public key');
+  const uncompressed = ECDH.convertKey(Buffer.from(compressed.slice(2), 'hex'), 'secp256k1', undefined, undefined, 'uncompressed') as Buffer;
+  return publicKeyToAddress(`0x${uncompressed.toString('hex')}` as Hex);
+}
+
+/** The fingerprint the signer publishes for a key share: `sha256:<hex>` of its bytes. */
+export function shareFingerprint(share: Uint8Array): string {
+  return `sha256:${createHash('sha256').update(share).digest('hex')}`;
+}
+
+/**
+ * Checks the name belongs to this agent: the published MPC public key gives the name's address, the local
+ * shares file is for that address and holds the share the name commits to, and the vault lists it as agent.
+ */
 async function checkBinding(agent: EnsAgentConfig, env: NodeJS.ProcessEnv): Promise<string[]> {
   const notes: string[] = [];
-  if (env.AGENT_CREDENTIALS) {
-    const own = (JSON.parse(await readFile(env.AGENT_CREDENTIALS, 'utf8')) as { address: Address }).address;
-    if (!isAddressEqual(own, agent.address)) {
-      throw new Error(`${agent.name} resolves to ${agent.address}, but these credentials are for ${own}`);
+  if (agent.mpcPubkey) {
+    let derived: Address;
+    try {
+      derived = addressOfCompressedKey(agent.mpcPubkey);
+    } catch {
+      throw new Error(`${agent.name}: ${ENS_KEYS.mpcPubkey} is not a compressed public key`);
     }
-    notes.push('name matches the local credentials');
+    if (!isAddressEqual(derived, agent.address)) {
+      throw new Error(`${agent.name}: ${ENS_KEYS.mpcPubkey} gives ${derived}, but the name resolves to ${agent.address}`);
+    }
+    notes.push('the published MPC public key gives the name\'s address');
+  }
+  const sharesPath = env.AGENT_SHARES || env.AGENT_CREDENTIALS;
+  if (sharesPath) {
+    const own = JSON.parse(await readFile(sharesPath, 'utf8')) as { address: Address; keyshare?: string };
+    if (!isAddressEqual(own.address, agent.address)) {
+      throw new Error(`${agent.name} resolves to ${agent.address}, but this shares file is for ${own.address}`);
+    }
+    notes.push('name matches the local shares file');
+    if (agent.shareAgent) {
+      const local = shareFingerprint(Buffer.from(own.keyshare ?? '', 'base64'));
+      if (local !== agent.shareAgent) {
+        throw new Error(`${agent.name}: the local key share is not the one the name commits to (${ENS_KEYS.shareAgent})`);
+      }
+      notes.push('the local key share matches the fingerprint on the name');
+    }
   } else {
-    notes.push('no AGENT_CREDENTIALS, so the name was not checked against a local wallet');
+    notes.push('no AGENT_SHARES, so the name was not checked against a local wallet');
   }
   if (agent.vault) {
     const hedera = createPublicClient({ transport: http(env.HEDERA_RPC ?? 'https://testnet.hashio.io/api') });
@@ -100,6 +152,8 @@ export async function applyEnsConfig(env: NodeJS.ProcessEnv = process.env): Prom
   if (agent.amberSizePct !== undefined) env.AMBER_SIZE_PCT = agent.amberSizePct;
   if (agent.vault !== undefined) env.VAULT = agent.vault;
   if (agent.signer !== undefined) env.SIGNER_URL = agent.signer;
+  env.GUARDRAIL_ENS_PAUSED = agent.paused ? 'true' : 'false';
+  if (agent.paused) notes.push('PAUSED by the owner on ENS: the co-signer will refuse to sign until it is unpaused');
 
   const applied = Object.entries({ extensions: agent.extensions, 'amber %': agent.amberSizePct, vault: agent.vault, signer: agent.signer })
     .filter(([, v]) => v !== undefined)

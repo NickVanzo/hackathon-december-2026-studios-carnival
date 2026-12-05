@@ -9,6 +9,7 @@ import { hashApiKey, generateApiKey } from '#src/auth/api-key.ts';
 import type { ChallengeStore } from '#src/auth/challenges.ts';
 import { AGENT_PARTY, SERVER_PARTY, USER_PARTY } from '#src/constants.ts';
 import { encryptForUser, parseX25519PublicKey } from '#src/crypto/user-share.ts';
+import { shareFingerprint } from '#src/ens/gate.ts';
 import { addressFromPublicKey } from '#src/mpc/signature.ts';
 import { runDkg } from '#src/mpc/dkg.ts';
 import { addressSchema } from '#src/routes/auth.ts';
@@ -125,6 +126,11 @@ async function createWallet(
     publicKey: toHex(dkg.publicKey),
     apiKeyHash: hashApiKey(apiKey),
     createdAt: new Date(deps.now()).toISOString(),
+    shareFingerprints: {
+      server: shareFingerprint(dkg.shares[SERVER_PARTY]),
+      agent: shareFingerprint(dkg.shares[AGENT_PARTY]),
+      owner: shareFingerprint(dkg.shares[USER_PARTY]),
+    },
   };
   const userShareEncrypted = encryptForUser(userPublicKey, dkg.shares[USER_PARTY], walletId);
   await deps.store.save(record, dkg.shares[SERVER_PARTY], userShareEncrypted);

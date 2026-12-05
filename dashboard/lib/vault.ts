@@ -21,6 +21,7 @@ const SELECTOR = {
   vaultCount: "0x9038ff80", // vaultCount(address)
   vaultsOf: "0x8ede304e", // vaultsOf(address,uint256)
   agent: "0xf5ff5c76", // agent()
+  owner: "0x8da5cb5b", // owner()
   paused: "0x5c975abb", // paused()
   maxSlippageBps: "0xc4aa7395", // maxSlippageBps()
   maxTradeIn: "0x2374ef0d", // maxTradeIn(address)
@@ -136,6 +137,16 @@ export async function listVaults(provider: EthereumProvider, owner: string): Pro
   return Promise.all(
     vaults.map(async (vault) => ({ vault, agent: addressFromWord(await ethCall(provider, vault, SELECTOR.agent)) })),
   );
+}
+
+/**
+ * The vault's agent and owner, or null when the address does not answer like a vault (no contract
+ * there returns empty data).
+ */
+export async function readVaultRoles(provider: EthereumProvider, vault: string): Promise<{ agent: string; owner: string } | null> {
+  const [agent, owner] = await Promise.all([ethCall(provider, vault, SELECTOR.agent), ethCall(provider, vault, SELECTOR.owner)]);
+  const isWord = (hex: string): boolean => /^0x[0-9a-fA-F]{64}$/.test(hex);
+  return isWord(agent) && isWord(owner) ? { agent: addressFromWord(agent), owner: addressFromWord(owner) } : null;
 }
 
 /** The guardrail audit log on Hedera Consensus Service (the signer's HCS topic). */

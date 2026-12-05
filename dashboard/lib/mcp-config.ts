@@ -72,7 +72,7 @@ const ENS_SUPPLIED = new Set(["EXTENSIONS", "AMBER_SIZE_PCT", "VAULT", "SIGNER_U
 /**
  * The command that installs the guardrail core MCP for one vault in Claude Code. With an ENS name,
  * the MCP reads the extensions, AMBER size, vault and signer from the name's records, so the command
- * carries only AGENT_NAME, the credentials and the settings ENS does not hold.
+ * carries only AGENT_NAME, the shares file and the settings ENS does not hold.
  */
 export function installCommand(
   vault: string,
@@ -81,7 +81,7 @@ export function installCommand(
   options: McpOptions,
   agentName: string | null = null,
 ): string {
-  const credentials: [string, string] = ["AGENT_CREDENTIALS", `$HOME/Downloads/${credentialsFile}`];
+  const credentials: [string, string] = ["AGENT_SHARES", `$HOME/Downloads/${credentialsFile}`];
   const env: [string, string][] =
     agentName === null
       ? [["VAULT", vault], ["SIGNER_URL", signerUrl], credentials, ...envFor(options)]

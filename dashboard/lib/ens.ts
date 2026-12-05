@@ -117,6 +117,8 @@ export interface SavedEns {
   readonly label: string;
   readonly extensions: string;
   readonly amberSizePct: number;
+  /** Absent in saves made before the pause switch existed. */
+  readonly paused?: boolean;
 }
 
 const savedKey = (vault: string): string => `guardrail-ens:${vault.toLowerCase()}`;
@@ -153,6 +155,7 @@ export interface SaveEnsInput {
   readonly label: string;
   readonly extensions: string;
   readonly amberSizePct: number;
+  readonly paused: boolean;
 }
 
 /**
@@ -177,8 +180,15 @@ export async function saveAgentToEns(
     extensions: input.extensions,
     amberSizePct: input.amberSizePct,
     vault: input.vault,
+    paused: input.paused,
   });
-  storeSavedEns(input.vault, { ...result, label: input.label, extensions: input.extensions, amberSizePct: input.amberSizePct });
+  storeSavedEns(input.vault, {
+    ...result,
+    label: input.label,
+    extensions: input.extensions,
+    amberSizePct: input.amberSizePct,
+    paused: input.paused,
+  });
   return result;
 }
 

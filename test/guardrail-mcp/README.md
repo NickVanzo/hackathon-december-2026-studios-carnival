@@ -28,10 +28,21 @@ Needs Node 20+ and Claude Code. The website (create wallet → create vault → 
 ```bash
 claude mcp add guardrail \
   -e VAULT=0x... -e SIGNER_URL=https://mpc.xseedevelopment.com \
-  -e AGENT_CREDENTIALS=$HOME/Downloads/agent-credentials-<id>.json \
+  -e AGENT_SHARES=$HOME/Downloads/agent-shares-<id>.json \
   -e EXTENSIONS=news,trading \
   -- npx -y hedera-guardrail-mcp
 ```
+
+**Install by ENS name.** Once the website has saved the agent to ENS, the command needs only the name and the shares file:
+
+```bash
+claude mcp add guardrail \
+  -e AGENT_NAME=<code>.mcp.<label>.carnival.eth \
+  -e AGENT_SHARES=$HOME/Downloads/agent-shares-<id>.json \
+  -- npx -y hedera-guardrail-mcp
+```
+
+At start-up the MCP reads the name's records on Sepolia and takes `EXTENSIONS`, `AMBER_SIZE_PCT`, `VAULT` and `SIGNER_URL` from them (ENS wins over the environment). It refuses to start unless the name resolves to the address in the shares file, `mpc.pubkey` gives that address, the local key share matches `mpc.share.agent`, and the vault lists the address as its agent. The co-signer checks the same name before every signature, so the owner can pause the agent or repoint it by changing a record.
 
 **Choose the extensions** with `EXTENSIONS`. Risk is the worst of the enabled signals.
 
@@ -88,7 +99,9 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 |---|---|---|
 | `VAULT` | unset | `GuardedVault` address. Unset means the hard limits come from `HARD_*` and swaps run as dry-run |
 | `SIGNER_URL` | unset | Nick's MPC signer (`feat/mpc-server`). Unset means dry-run |
-| `AGENT_CREDENTIALS` | unset | Path to `agent-credentials.json`, downloaded from the website |
+| `AGENT_SHARES` | unset | Path to the agent shares file (`agent-shares-<id>.json`), downloaded from the website. `AGENT_CREDENTIALS` is the old name and still works |
+| `AGENT_NAME` | unset | The agent's ENS name. When set, its records supply `VAULT`, `SIGNER_URL`, `EXTENSIONS` and `AMBER_SIZE_PCT` |
+| `ENS_RPC` | `https://ethereum-sepolia-rpc.publicnode.com` | Sepolia RPC used to read the name |
 | `EXTENSIONS` | `news,trading` | Which extension MCPs feed the soft guardrails: `news`, `trading`, both, or `none` |
 | `DEMO_SCENARIO` | unset | `bad_news` (news AMBER), `hack` (news RED), `vol_spike` (market AMBER), `crash` (market RED) |
 | `HEDERA_RPC` | `https://testnet.hashio.io/api` | |
@@ -103,9 +116,9 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 # 1. Run Nick's signer (feat/mpc-server) locally. Keep the same MPC_MASTER_KEY, or existing wallets become unusable
 cd mpc-server && MPC_MASTER_KEY=<64 hex> PORT=3917 DASHBOARD_ORIGIN=http://localhost:5173 pnpm start
 # 2. Create a wallet (what the website's Create button does)
-SIGNER_URL=http://localhost:3917 pnpm create-wallet ./agent-credentials.json
+SIGNER_URL=http://localhost:3917 pnpm create-wallet ./agent-shares.json
 # 3. Layer 1: MPC-sign a chainId 296 tx. Layer 2 (fund the agent with ~10 testnet HBAR first): associate USDC + swap 1 HBAR
-SIGNER_URL=http://localhost:3917 AGENT_CREDENTIALS=./agent-credentials.json pnpm integration
+SIGNER_URL=http://localhost:3917 AGENT_SHARES=./agent-shares.json pnpm integration
 ```
 
 Passed on 2026-12-05:
@@ -132,7 +145,7 @@ Layer 2 swaps straight from the agent wallet, as a **test only**; product trades
 cd ../guardrail-vault && forge build && cd -
 # DEPLOYER_PRIVATE_KEY in ../guardrail-vault/.env (never committed). The deployer plays the user / vault owner
 AGENT_ADDRESS=0x... pnpm deploy-vault
-VAULT=0x... SIGNER_URL=... AGENT_CREDENTIALS=... pnpm vault-e2e    # SKIP_SWAP=1 checks only the reverts
+VAULT=0x... SIGNER_URL=... AGENT_SHARES=... pnpm vault-e2e    # SKIP_SWAP=1 checks only the reverts
 ```
 
 Passed on 2026-12-05 with vault `0x869Ad6296F8c1612a9fc9F157435E920Fc479829`:

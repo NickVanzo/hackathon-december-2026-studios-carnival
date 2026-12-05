@@ -19,6 +19,7 @@ import {
   encodeRecordCalls,
   ENS_TEXT_KEYS,
   labelName,
+  MPC_SCHEME,
   resolverAbi,
   type ExtensionsValue,
   type RecordWrite,
@@ -62,6 +63,12 @@ export type PublishAgentInput = {
   extensions: ExtensionsValue;
   amberSizePct: number;
   vault: Address;
+  /** True while the owner wants the agent stopped. */
+  paused: boolean;
+  /** The wallet's compressed group public key. */
+  publicKey: Hex;
+  /** Share fingerprints the signer knows. Older wallets have only the server's. */
+  fingerprints: { server: string; agent?: string; owner?: string };
 };
 
 export type PublishAgentResult = { name: string; txHash: Hex };
@@ -118,6 +125,16 @@ export function createEnsPublisher(
         [ENS_TEXT_KEYS.amberSizePct]: String(input.amberSizePct),
         [ENS_TEXT_KEYS.vault]: input.vault,
         [ENS_TEXT_KEYS.signer]: settings.signerUrl,
+        [ENS_TEXT_KEYS.paused]: input.paused ? 'true' : 'false',
+        [ENS_TEXT_KEYS.mpcPubkey]: input.publicKey,
+        [ENS_TEXT_KEYS.mpcScheme]: MPC_SCHEME,
+        [ENS_TEXT_KEYS.shareServer]: input.fingerprints.server,
+        ...(input.fingerprints.agent === undefined
+          ? {}
+          : { [ENS_TEXT_KEYS.shareAgent]: input.fingerprints.agent }),
+        ...(input.fingerprints.owner === undefined
+          ? {}
+          : { [ENS_TEXT_KEYS.shareOwner]: input.fingerprints.owner }),
         [ENS_TEXT_KEYS.agentContext]: agentContext({
           name,
           wallet: input.wallet,

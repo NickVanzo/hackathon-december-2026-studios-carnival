@@ -1,5 +1,5 @@
 // End-to-end check: MCP ↔ MPC signer ↔ Hedera testnet.
-// Usage: SIGNER_URL=http://localhost:3917 AGENT_CREDENTIALS=./agent-credentials.json pnpm integration
+// Usage: SIGNER_URL=http://localhost:3917 AGENT_SHARES=./agent-shares.json pnpm integration
 //   Layer 1 (always): MPC-sign a chainId 296 tx and check it recovers to the wallet address. Nothing is sent.
 //   Layer 2 (agent funded with testnet HBAR): associate USDC, then swap 1 HBAR → USDC on SaucerSwap V1,
 //   sent straight from the agent wallet. TEST ONLY: production trades go through the GuardedVault.

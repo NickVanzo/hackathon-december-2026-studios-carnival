@@ -12,7 +12,7 @@ export interface CreateWalletState {
 }
 
 /**
- * Runs the create-wallet flow for `ownerAddress` and downloads the agent credentials once.
+ * Runs the create-wallet flow for `ownerAddress` and downloads the agent shares file once.
  * `onCreated` runs once the wallet exists.
  */
 export function useCreateWallet(ownerAddress: string, onCreated: () => void): CreateWalletState {
@@ -30,7 +30,7 @@ export function useCreateWallet(ownerAddress: string, onCreated: () => void): Cr
     try {
       const wallet = await createAgentWallet(provider, ownerAddress);
       onCreated();
-      downloadJson(`agent-credentials-${wallet.walletId}.json`, wallet.agentCredentials);
+      downloadJson(`agent-shares-${wallet.walletId}.json`, wallet.agentCredentials);
     } catch (err) {
       setError(describeError(err));
     } finally {

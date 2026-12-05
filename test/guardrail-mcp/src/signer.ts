@@ -31,7 +31,7 @@ export async function agentAddress(): Promise<Address | null> {
  */
 export async function sendToVault(data: Hex): Promise<SendResult> {
   const vault = config.vault;
-  const missing = [!vault && 'VAULT', !config.signerUrl && 'SIGNER_URL', !config.credentialsPath && 'AGENT_CREDENTIALS'].filter(Boolean);
+  const missing = [!vault && 'VAULT', !config.signerUrl && 'SIGNER_URL', !config.credentialsPath && 'AGENT_SHARES'].filter(Boolean);
   if (!vault || missing.length > 0) {
     return {
       mode: 'dry-run',
@@ -51,7 +51,7 @@ export async function sendToVault(data: Hex): Promise<SendResult> {
  * SIGNER_URL) and broadcasts it. `value` is in weibars (1 HBAR = 10^18 on the JSON-RPC side).
  */
 export async function sendViaMpc(args: { to: Address; data?: Hex; value?: bigint; gas?: bigint }): Promise<{ txHash: Hex; from: Address }> {
-  if (!config.signerUrl || !config.credentialsPath) throw new Error('SIGNER_URL and AGENT_CREDENTIALS are required');
+  if (!config.signerUrl || !config.credentialsPath) throw new Error('SIGNER_URL and AGENT_SHARES are required');
   const creds = await loadCredentials(config.credentialsPath);
   const transaction = await buildTransaction(creds.address, args);
   const { serializedSignedTransaction } = await signTransaction({ baseUrl: config.signerUrl, credentials: creds, transaction });

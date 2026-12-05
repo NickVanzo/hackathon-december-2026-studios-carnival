@@ -4,6 +4,7 @@ import { ZodError, z } from 'zod';
 
 import { authenticateWallet, AuthFailure } from '#src/auth/wallet-auth.ts';
 import { AGENT_PARTY, SERVER_PARTY } from '#src/constants.ts';
+import type { EnsGate } from '#src/ens/gate.ts';
 import { assembleSignature, SignatureMismatchError } from '#src/mpc/signature.ts';
 import { wireMessageSchema, type WireMessage } from '#src/mpc/wire.ts';
 import { evaluatePolicies } from '#src/policies.ts';
@@ -16,6 +17,8 @@ export type SignRouteDeps = {
   store: WalletStore;
   sessions: SignSessionStore;
   runner: DklsRunner;
+  /** Null when ENS is off. Wallets without a published name are not gated. */
+  ensGate: EnsGate | null;
 };
 
 type WalletParams = { id: string };
@@ -132,6 +135,22 @@ async function createSession(
   }
   const digest = transactionDigest(tx);
   const share = await loadServerShare(deps.store, wallet.id);
+  if (deps.ensGate !== null && wallet.ensName !== undefined) {
+    // The agent's live ENS records authorise the signature: the name must still resolve to this
+    // wallet, must not be paused, and the transaction must go to the vault the name declares.
+    const gate = await deps.ensGate.check({
+      name: wallet.ensName,
+      wallet: wallet.address,
+      transaction: tx,
+      serverShare: share,
+    });
+    if (!gate.allowed) {
+      return {
+        status: gate.code === 'ens_unreadable' ? 503 : 403,
+        body: { error: gate.code, ensName: wallet.ensName },
+      };
+    }
+  }
   const opened = await deps.runner.run<OpenedSession>('start', {
     share,
     agentMsg1: parsed.data.agentMsg1,

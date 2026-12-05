@@ -44,7 +44,7 @@ function connect(name: ExtensionName): Promise<Client> {
       // Pass the full environment: extensions need DEMO_SCENARIO, thresholds, HEDERA_RPC...
       const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
       const transport = new StdioClientTransport({ command, args, env, stderr: 'inherit' });
-      const c = new Client({ name: 'guardrail-core', version: '0.1.0' });
+      const c = new Client({ name: 'guardrail-core', version: '0.1.2' });
       await c.connect(transport);
       transport.onclose = () => clients.delete(name);
       return c;

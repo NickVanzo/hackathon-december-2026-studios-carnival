@@ -289,8 +289,15 @@ All fields are concatenated in this order:
 ### Dashboard key derivation
 
 The dashboard derives the user's X25519 key pair from a MetaMask signature, so the user stores
-nothing. It asks MetaMask for a `personal_sign` signature over a fixed message. It takes the SHA-256
-of the signature bytes as the 32-byte X25519 private key, and sends the matching public key as
+nothing. It asks MetaMask for a `personal_sign` signature over this exact message (UTF-8, no
+trailing newline):
+
+```
+MPC Wallet: derive my user key share encryption key (v1)
+```
+
+It takes the SHA-256 of the 65-byte signature as the 32-byte X25519 private key, and sends the
+matching public key as
 `userEncryptionPublicKey` when the wallet is created. To decrypt, the user repeats the derivation and
 reverses the steps above.
 

@@ -1,0 +1,10 @@
+export const PARTIES = 3;
+export const THRESHOLD = 2;
+export const SERVER_PARTY = 0;
+export const AGENT_PARTY = 1;
+export const USER_PARTY = 2;
+export const CHAIN_PATH = 'm';
+export const CHALLENGE_TTL_MS = 300_000;
+export const SESSION_TTL_MS = 60_000;
+export const MAX_SESSIONS_PER_WALLET = 5;
+export const BODY_LIMIT_BYTES = 524_288;

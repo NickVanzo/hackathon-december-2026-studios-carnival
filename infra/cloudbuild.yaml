@@ -1,0 +1,78 @@
+# Google Cloud Build pipeline for the dashboard (Next.js) → Cloud Run.
+#
+# Manual run from the repo root:
+#   gcloud builds submit --config infra/cloudbuild.yaml \
+#     --substitutions=SHORT_SHA=$(git rev-parse --short HEAD) .
+#
+# One-time setup (already done on GCP project `studios-carnival`):
+#   - APIs: run, cloudbuild, artifactregistry
+#   - Artifact Registry repo `studios-carnival` (docker, europe-west1)
+#   - Build SA (<project-number>-compute@) roles: run.admin,
+#     iam.serviceAccountUser, artifactregistry.writer, logging.logWriter,
+#     storage.objectAdmin
+#   - MPC server VM `mpc-server` behind https://mpc.xseedevelopment.com
+#   - Domain mapping carnival.xseedevelopment.com -> service `dashboard`
+#     (Cloudflare DNS: CNAME carnival -> ghs.googlehosted.com, DNS only)
+
+substitutions:
+  _REGION: europe-west1
+  _SERVICE: dashboard
+  _NEXT_PUBLIC_MPC_SERVER_URL: https://mpc.xseedevelopment.com
+  # Optional; empty keeps the dashboard's built-in default.
+  _NEXT_PUBLIC_VAULT_FACTORY: ""
+  _NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY: ""
+  _REGISTRY: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/studios-carnival
+
+steps:
+  # ── 1. Build image ──────────────────────────────────────────────────────────
+  - name: gcr.io/cloud-builders/docker
+    id: build
+    args:
+      - build
+      - -f
+      - infra/dashboard.Dockerfile
+      - --build-arg
+      - NEXT_PUBLIC_MPC_SERVER_URL=${_NEXT_PUBLIC_MPC_SERVER_URL}
+      - --build-arg
+      - NEXT_PUBLIC_VAULT_FACTORY=${_NEXT_PUBLIC_VAULT_FACTORY}
+      - --build-arg
+      - NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY=${_NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY}
+      - -t
+      - ${_REGISTRY}/${_SERVICE}:${SHORT_SHA}
+      - -t
+      - ${_REGISTRY}/${_SERVICE}:latest
+      - dashboard
+
+  # ── 2. Push image ───────────────────────────────────────────────────────────
+  - name: gcr.io/cloud-builders/docker
+    id: push
+    args: [push, --all-tags, "${_REGISTRY}/${_SERVICE}"]
+
+  # ── 3. Deploy to Cloud Run ──────────────────────────────────────────────────
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: deploy
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGISTRY}/${_SERVICE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --memory=512Mi
+      - --cpu=1
+      - --min-instances=0
+      - --max-instances=2
+      - --concurrency=80
+
+images:
+  - ${_REGISTRY}/${_SERVICE}:${SHORT_SHA}
+  - ${_REGISTRY}/${_SERVICE}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  # Required so _REGISTRY can reference _REGION (manual `gcloud builds submit`
+  # runs have dynamic substitutions off by default).
+  dynamicSubstitutions: true

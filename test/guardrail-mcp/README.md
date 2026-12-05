@@ -1,12 +1,27 @@
 # guardrail-mcp (test build)
 
-An MCP server that lets an AI agent trade HBAR ⇄ USDC on Hedera testnet (SaucerSwap V1) behind two guardrail layers:
+A **core MCP** and two **extension MCPs** that let an AI agent trade HBAR ⇄ USDC on Hedera testnet (SaucerSwap V1) within two guardrail layers.
 
-- **Soft guardrails (this server).** News and market signals set a risk level, and the level scales the limits:
+```
+Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that can act
+             │  policy: worst-of signals → GREEN/AMBER/RED → soft limits
+             │  vault reads, MPC signing (mpc-server), HCS decision log
+             ├──► News extension MCP     (src/extensions/news/server.ts)     news_signal, get_news
+             └──► Trading extension MCP  (src/extensions/trading/server.ts)  market_signal, quote
+```
+
+- **Extensions are separate MCP servers.**
+  - The core starts them as child processes and calls their tools **directly**, so signals never pass through the LLM and a headline can't inject instructions.
+  - Extensions are **read-only**: no keys, no signing.
+  - Swap or add one with `NEWS_MCP_COMMAND` / `TRADING_MCP_COMMAND`. The contract is in `src/extensions/protocol.ts`.
+  - If an extension is down, its signal fails closed to AMBER.
+- **Soft guardrails (the core).** The extension signals set a risk level, and the level scales the limits:
   - **GREEN** = 100% of the hard limits.
   - **AMBER** = 25% of the hard limits.
   - **RED** = exits (HBAR→USDC) only.
 - **Hard guardrails (the `GuardedVault` contract).** Fixed on-chain limits the agent can never exceed.
+
+Each extension also runs standalone in any MCP client: `pnpm news-mcp`, `pnpm trading-mcp`.
 
 Full design: [`docs/guardrail-mcp-spec.md`](../../docs/guardrail-mcp-spec.md).
 
@@ -36,7 +51,7 @@ claude mcp add guardrail \
   -- npx tsx "$PWD/src/index.ts"
 ```
 
-## Tools
+## Core tools (what Claude sees)
 
 | Tool | What it does |
 |---|---|

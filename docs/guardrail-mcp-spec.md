@@ -22,7 +22,7 @@ Soft limits are always ≤ hard limits. The MCP can only make the rules stricter
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Chain | **Hedera testnet + SaucerSwap V1**, one chain only. Uniswap waits for Cannes |
-| 2 | MCP layout | **One MCP server** with 3 modules: `news/`, `trading/`, `policy/`. MCP servers can't call each other, so the modules interact through in-process function calls the agent can't spoof |
+| 2 | MCP layout | **Revised 2026-12-05: a core MCP plus 2 extension MCPs.** `guardrail` (core: policy, vault, MPC, HCS) is the only server Claude installs. It starts the `guardrail-news` and `guardrail-trading` extension MCPs as children and calls them as an MCP client, so signals never pass through the LLM. Extensions are read-only and swappable (`NEWS_MCP_COMMAND`, `TRADING_MCP_COMMAND`), and fail closed to AMBER |
 | 3 | Hard rules | One `GuardedVault` contract with 5 rules: max trade size, daily cap, token allowlist, `minOut` (slippage), owner-only `pause()`/withdraw |
 | 4 | Soft model | 3 fixed risk levels: **GREEN = 100%** of hard limits, **AMBER = 25%**, **RED = sells/exits only** |
 | 5 | Soft violation | **Block and explain**: return the reason, the current level and the largest allowed size. The agent can then downsize the trade itself |
@@ -138,7 +138,11 @@ Each signal returns GREEN, AMBER or RED. The overall level is the **worst** of t
 
 ```
 src/
-  index.ts          # MCP server (stdio); registers the 5 tools
+  index.ts          # CORE MCP server (stdio); registers the 5 tools; stops the extensions on exit
+  core/extensions.ts        # MCP clients for the extensions (spawn, call, fail closed)
+  extensions/protocol.ts    # extension contract: JSON { level, reasons, demo, ... }
+  extensions/news/server.ts     # News extension MCP: news_signal, get_news
+  extensions/trading/server.ts  # Trading extension MCP: market_signal, quote
   config.ts         # env + thresholds + addresses
   cache.ts          # 2-minute in-memory cache
   news/

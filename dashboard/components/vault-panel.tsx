@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import { getProvider } from "@/lib/ethereum";
+import { ensureAuthorized, getProvider } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
-import { ensureHederaTestnet, hashscanTx } from "@/lib/hedera";
+import { ensureHederaTestnet, hashscanTx, hederaReadProvider } from "@/lib/hedera";
 import { getServerUrl, type WalletSummary } from "@/lib/mpc-api";
 import {
   createVault,
@@ -48,18 +48,13 @@ export function VaultPanel({
   const newest = wallets?.at(-1)?.address ?? "";
   const selectedAgent = agent || newest;
 
+  // Reads use the public relay: no MetaMask call (or network switch) happens until a button is clicked.
   useEffect(() => {
-    const provider = getProvider();
-    if (provider === undefined) {
-      return;
-    }
     let active = true;
-    ensureHederaTestnet(provider)
-      .then(() => listVaults(provider, account))
-      .then(
-        (found) => active && setVaults(found),
-        (err: unknown) => active && setError(describeError(err)),
-      );
+    listVaults(hederaReadProvider, account).then(
+      (found) => active && setVaults(found),
+      (err: unknown) => active && setError(describeError(err)),
+    );
     return () => {
       active = false;
     };
@@ -87,6 +82,7 @@ export function VaultPanel({
       return;
     }
     await run("Creating vault", async () => {
+      await ensureAuthorized(provider, account);
       await ensureHederaTestnet(provider);
       const { vault, txHash } = await createVault(provider, account, selectedAgent, limits, gasTopUp);
       return `Vault ${vault} created (${hashscanTx(txHash)}). ${gasTopUp} HBAR sent to the agent for gas.`;
@@ -100,6 +96,7 @@ export function VaultPanel({
       return;
     }
     await run("Depositing", async () => {
+      await ensureAuthorized(provider, account);
       await ensureHederaTestnet(provider);
       const txHash = await deposit(provider, account, vault, depositAmount);
       return `Deposited ${depositAmount} HBAR into ${vault} (${hashscanTx(txHash)}).`;

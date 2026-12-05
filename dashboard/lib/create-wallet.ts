@@ -1,4 +1,4 @@
-import { personalSign, type EthereumProvider } from "@/lib/ethereum";
+import { ensureAuthorized, personalSign, type EthereumProvider } from "@/lib/ethereum";
 import { createWallet, requestChallenge, type CreatedWallet } from "@/lib/mpc-api";
 import { deriveUserEncryptionPublicKey, USER_KEY_DERIVATION_MESSAGE } from "@/lib/user-key";
 
@@ -14,6 +14,7 @@ export async function createAgentWallet(
   provider: EthereumProvider,
   ownerAddress: string,
 ): Promise<CreatedWallet> {
+  await ensureAuthorized(provider, ownerAddress);
   const challenge = await requestChallenge(ownerAddress);
   const signature = await personalSign(provider, challenge, ownerAddress);
   const derivationSignature = await personalSign(

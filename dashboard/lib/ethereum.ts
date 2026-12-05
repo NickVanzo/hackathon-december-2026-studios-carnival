@@ -36,6 +36,26 @@ export async function requestAccounts(provider: EthereumProvider): Promise<strin
 }
 
 /**
+ * Re-confirms with MetaMask, right before a signature or transaction, that `address` is still
+ * authorized for this site. `eth_requestAccounts` does not prompt when it already is, and it
+ * prompts (unlock or reconnect) when it isn't, which avoids MetaMask's 4100 "not authorized" error.
+ *
+ * @throws Error when MetaMask authorizes accounts that don't include `address`.
+ */
+export async function ensureAuthorized(provider: EthereumProvider, address: string): Promise<void> {
+  const accounts = await provider.request({ method: "eth_requestAccounts" });
+  const authorized = Array.isArray(accounts)
+    ? accounts.some((a) => typeof a === "string" && a.toLowerCase() === address.toLowerCase())
+    : false;
+  if (!authorized) {
+    throw new Error(
+      `MetaMask has not authorized ${address} for this site. Select that account in MetaMask, ` +
+        "or connect it under MetaMask > Connected sites, then reload.",
+    );
+  }
+}
+
+/**
  * Signs a UTF-8 message with EIP-191 `personal_sign`.
  *
  * @returns The 0x-prefixed 65-byte signature.

@@ -2,37 +2,24 @@
 
 import { useEffect, useState } from "react";
 
+import { VaultCard } from "@/components/vault-card";
 import { ensureAuthorized, getProvider } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx, hederaReadProvider } from "@/lib/hedera";
-import { getServerUrl, type WalletSummary } from "@/lib/mpc-api";
-import {
-  createVault,
-  DEFAULT_LIMITS,
-  deposit,
-  DEMO_SCENARIOS,
-  EXTENSIONS,
-  installCommand,
-  listVaults,
-  standaloneCommand,
-  type DemoScenario,
-  type ExtensionId,
-  type McpOptions,
-  type VaultLimits,
-  type VaultSummary,
-} from "@/lib/vault";
+import type { WalletSummary } from "@/lib/mpc-api";
+import { createVault, DEFAULT_LIMITS, listVaults, type VaultLimits, type VaultSummary } from "@/lib/vault";
 
-const LIMIT_FIELDS: readonly { key: keyof VaultLimits; label: string }[] = [
-  { key: "maxTradeHbar", label: "Max per trade (HBAR)" },
-  { key: "dailyCapHbar", label: "Daily cap (HBAR)" },
-  { key: "maxTradeUsdc", label: "Max per trade (USDC)" },
-  { key: "dailyCapUsdc", label: "Daily cap (USDC)" },
-  { key: "maxSlippagePercent", label: "Max slippage (%)" },
+const LIMIT_FIELDS: readonly { key: keyof VaultLimits; label: string; unit: string }[] = [
+  { key: "maxTradeHbar", label: "Max per trade", unit: "HBAR" },
+  { key: "dailyCapHbar", label: "Daily cap", unit: "HBAR" },
+  { key: "maxTradeUsdc", label: "Max per trade", unit: "USDC" },
+  { key: "dailyCapUsdc", label: "Daily cap", unit: "USDC" },
+  { key: "maxSlippagePercent", label: "Max slippage", unit: "%" },
 ];
 
 /**
- * Hard guardrails: creates a GuardedVault for one of the owner's agent wallets, funds it, and shows
- * the command that connects the guardrail MCP to it.
+ * Guarded vaults: create one for an agent wallet (hard limits, on-chain), then manage each vault
+ * on its own card: funds, limits, pause, soft guardrails and the command that connects Claude.
  */
 export function VaultPanel({
   account,
@@ -44,18 +31,11 @@ export function VaultPanel({
   const [agent, setAgent] = useState("");
   const [limits, setLimits] = useState<VaultLimits>(DEFAULT_LIMITS);
   const [gasTopUp, setGasTopUp] = useState("10");
-  const [depositAmount, setDepositAmount] = useState("20");
-  const [vaults, setVaults] = useState<VaultSummary[]>([]);
+  const [vaults, setVaults] = useState<VaultSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
-  const [mcp, setMcp] = useState<McpOptions>({ extensions: ["news", "trading"], demoScenario: "" });
-
-  function toggleExtension(id: ExtensionId): void {
-    const on = mcp.extensions.includes(id);
-    setMcp({ ...mcp, extensions: EXTENSIONS.map((e) => e.id).filter((e) => (e === id ? !on : mcp.extensions.includes(e))) });
-  }
 
   const newest = wallets?.at(-1)?.address ?? "";
   const selectedAgent = agent || newest;
@@ -72,12 +52,20 @@ export function VaultPanel({
     };
   }, [account, reloadCount]);
 
-  async function run(label: string, action: () => Promise<string>): Promise<void> {
+  async function onCreate(): Promise<void> {
+    const provider = getProvider();
+    if (provider === undefined || selectedAgent === "") {
+      setError(provider === undefined ? "MetaMask not found" : "Create an agent wallet first");
+      return;
+    }
     setBusy(true);
     setError(null);
-    setNotice(`${label}… confirm in MetaMask`);
+    setNotice("Creating vault… confirm in MetaMask");
     try {
-      setNotice(await action());
+      await ensureAuthorized(provider, account);
+      await ensureHederaTestnet(provider);
+      const { vault, txHash } = await createVault(provider, account, selectedAgent, limits, gasTopUp);
+      setNotice(`Vault ${vault} created (${hashscanTx(txHash)}). ${gasTopUp} HBAR sent to the agent for gas. Deposit HBAR below to start.`);
       setReloadCount((n) => n + 1);
     } catch (err) {
       setNotice(null);
@@ -87,146 +75,66 @@ export function VaultPanel({
     }
   }
 
-  async function onCreate(): Promise<void> {
-    const provider = getProvider();
-    if (provider === undefined || selectedAgent === "") {
-      setError(provider === undefined ? "MetaMask not found" : "Create an agent wallet first");
-      return;
-    }
-    await run("Creating vault", async () => {
-      await ensureAuthorized(provider, account);
-      await ensureHederaTestnet(provider);
-      const { vault, txHash } = await createVault(provider, account, selectedAgent, limits, gasTopUp);
-      return `Vault ${vault} created (${hashscanTx(txHash)}). ${gasTopUp} HBAR sent to the agent for gas.`;
-    });
-  }
-
-  async function onDeposit(vault: string): Promise<void> {
-    const provider = getProvider();
-    if (provider === undefined) {
-      setError("MetaMask not found");
-      return;
-    }
-    await run("Depositing", async () => {
-      await ensureAuthorized(provider, account);
-      await ensureHederaTestnet(provider);
-      const txHash = await deposit(provider, account, vault, depositAmount);
-      return `Deposited ${depositAmount} HBAR into ${vault} (${hashscanTx(txHash)}).`;
-    });
-  }
-
-  const walletIdFor = (address: string): string | undefined =>
-    wallets?.find((w) => w.address.toLowerCase() === address.toLowerCase())?.walletId;
+  const walletIdFor = (address: string): string | null | undefined =>
+    wallets === null ? null : wallets.find((w) => w.address.toLowerCase() === address.toLowerCase())?.walletId;
 
   return (
     <section>
       <h2>Guarded vaults</h2>
-      <p>
-        Hard guardrails, enforced on-chain: the agent can only swap HBAR ⇄ USDC within these limits, and
-        only you can pause the vault or withdraw.
+      <p className="muted">
+        Two layers of guardrails. <strong>Hard</strong>: limits in the vault contract that the agent can never break; only you can
+        change them, pause the agent or withdraw. <strong>Soft</strong>: the guardrail MCP tightens those limits when the news or the
+        market turns risky.
       </p>
 
-      <label>
-        Agent wallet{" "}
-        <select value={selectedAgent} onChange={(e) => setAgent(e.target.value)}>
-          {(wallets ?? []).map((w) => (
-            <option key={w.walletId} value={w.address}>
-              {w.address}
-            </option>
-          ))}
-        </select>
-      </label>
-      {LIMIT_FIELDS.map(({ key, label }) => (
-        <label key={key}>
-          {" "}
-          {label}{" "}
-          <input value={limits[key]} onChange={(e) => setLimits({ ...limits, [key]: e.target.value })} size={6} />
-        </label>
-      ))}
-      <label>
-        {" "}
-        Gas for the agent (HBAR) <input value={gasTopUp} onChange={(e) => setGasTopUp(e.target.value)} size={4} />
-      </label>
-      <p>
-        <button type="button" disabled={busy || selectedAgent === ""} onClick={() => void onCreate()}>
-          Create vault
-        </button>
-      </p>
-
-      {vaults.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Vault</th>
-              <th>Agent</th>
-              <th>Fund</th>
-              <th>Connect Claude</th>
-            </tr>
-          </thead>
-          <tbody>
-            {vaults.map(({ vault, agent: vaultAgent }) => {
-              const walletId = walletIdFor(vaultAgent);
-              return (
-                <tr key={vault}>
-                  <td>
-                    <a href={`https://hashscan.io/testnet/contract/${vault}`} target="_blank" rel="noreferrer">
-                      {vault}
-                    </a>
-                  </td>
-                  <td>{vaultAgent}</td>
-                  <td>
-                    <input value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} size={4} /> HBAR{" "}
-                    <button type="button" disabled={busy} onClick={() => void onDeposit(vault)}>
-                      Deposit
-                    </button>
-                  </td>
-                  <td>
-                    {walletId === undefined ? (
-                      "agent wallet not on this signer"
-                    ) : (
-                      <pre>{installCommand(vault, getServerUrl(), `agent-credentials-${walletId}.json`, mcp)}</pre>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-
-      {vaults.length > 0 && (
-        <fieldset>
-          <legend>Soft guardrails: pick the extensions for the guardrail MCP</legend>
-          {EXTENSIONS.map((e) => (
-            <label key={e.id}>
-              <input type="checkbox" checked={mcp.extensions.includes(e.id)} onChange={() => toggleExtension(e.id)} />{" "}
-              {e.label}: {e.detail}{" "}
-            </label>
-          ))}
-          <label>
-            {" "}
-            Demo scenario{" "}
-            <select value={mcp.demoScenario} onChange={(e) => setMcp({ ...mcp, demoScenario: e.target.value as DemoScenario })}>
-              {DEMO_SCENARIOS.map((s) => (
-                <option key={s} value={s}>
-                  {s === "" ? "none (live data)" : s}
+      <details className="card" open={vaults !== null && vaults.length === 0}>
+        <summary>
+          <strong>New vault</strong>
+        </summary>
+        <div className="fields">
+          <label className="field">
+            <span>Agent wallet</span>
+            <select value={selectedAgent} onChange={(e) => setAgent(e.target.value)}>
+              {(wallets ?? []).map((w) => (
+                <option key={w.walletId} value={w.address}>
+                  {w.address}
                 </option>
               ))}
             </select>
           </label>
-          <p>
-            {mcp.extensions.length === 0
-              ? "No extensions: the agent trades with only the vault's hard limits."
-              : "Risk is the worst of the enabled signals: GREEN = full limits, AMBER = 25%, RED = exits to USDC only. The vault's hard limits always apply."}{" "}
-            Needs Node 20+ and Claude Code; the command above updates as you choose.
-          </p>
-          <p>Or add an extension on its own (read-only signals, no vault):</p>
-          <pre>{EXTENSIONS.map((e) => standaloneCommand(e.id)).join("\n")}</pre>
-        </fieldset>
-      )}
+          {LIMIT_FIELDS.map(({ key, label, unit }) => (
+            <label key={key} className="field">
+              <span>{label}</span>
+              <span className="input-unit">
+                <input inputMode="decimal" value={limits[key]} onChange={(e) => setLimits({ ...limits, [key]: e.target.value })} />
+                {unit}
+              </span>
+            </label>
+          ))}
+          <label className="field">
+            <span>Gas for the agent</span>
+            <span className="input-unit">
+              <input inputMode="decimal" value={gasTopUp} onChange={(e) => setGasTopUp(e.target.value)} />
+              HBAR
+            </span>
+          </label>
+        </div>
+        <button type="button" disabled={busy || selectedAgent === ""} onClick={() => void onCreate()}>
+          Create vault
+        </button>
+        {notice !== null && <p className="notice">{notice}</p>}
+        {error !== null && <p className="error">{error}</p>}
+      </details>
 
-      {notice !== null && <p>{notice}</p>}
-      {error !== null && <p>{error}</p>}
+      {vaults === null ? (
+        <p className="muted">Loading vaults…</p>
+      ) : vaults.length === 0 ? (
+        <p className="muted">No vaults yet.</p>
+      ) : (
+        [...vaults].reverse().map(({ vault, agent: vaultAgent }) => (
+          <VaultCard key={vault} account={account} vault={vault} agent={vaultAgent} walletId={walletIdFor(vaultAgent)} />
+        ))
+      )}
     </section>
   );
 }

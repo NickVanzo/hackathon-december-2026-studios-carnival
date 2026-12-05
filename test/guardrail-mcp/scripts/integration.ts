@@ -28,7 +28,8 @@ const ok = recovered.toLowerCase() === creds.address.toLowerCase();
 console.log(`\n[1] MPC signature for chainId ${tx.chainId}, nonce ${tx.nonce}: recovers to ${recovered} → ${ok ? 'OK' : 'MISMATCH'} (${Date.now() - t0} ms)`);
 if (!ok) process.exit(1);
 
-// ---- Layer 2
+// ---- Layer 2 (skipped with SIGN_ONLY=1: never spends the agent's gas)
+if (process.env.SIGN_ONLY) process.exit(0);
 const weibar = await client.getBalance({ address: creds.address });
 console.log(`\n[2] agent balance ${formatUnits(weibar, 18)} HBAR`);
 if (weibar < parseEther('3')) {

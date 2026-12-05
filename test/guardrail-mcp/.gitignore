@@ -2,3 +2,4 @@ node_modules/
 *.jsonl
 .env
 agent-credentials*.json
+dist/

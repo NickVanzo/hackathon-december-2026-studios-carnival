@@ -1,11 +1,33 @@
 {
-  "name": "guardrail-mcp",
-  "version": "0.1.0",
-  "private": true,
+  "name": "hedera-guardrail-mcp",
+  "version": "0.1.1",
+  "description": "Soft guardrails for AI agents trading on Hedera: a core MCP plus pluggable News and Trading extension MCPs, over an on-chain GuardedVault with hard limits and a 2-of-3 MPC wallet.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NickVanzo/hackathon-december-2026-studios-carnival.git",
+    "directory": "test/guardrail-mcp"
+  },
+  "keywords": [
+    "mcp",
+    "hedera",
+    "ai-agent",
+    "guardrails",
+    "defi",
+    "saucerswap",
+    "mpc",
+    "claude"
+  ],
   "type": "module",
-  "description": "Guardrail core MCP + News and Trading extension MCPs: extension signals drive soft guardrails over on-chain hard limits (Hedera testnet, SaucerSwap V1)",
   "bin": {
-    "guardrail-mcp": "src/index.ts"
+    "hedera-guardrail-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
     "start": "tsx src/index.ts",
@@ -19,22 +41,23 @@
     "hcs-check": "tsx scripts/hcs-check.ts",
     "vault-paths": "tsx scripts/vault-paths.ts",
     "news-mcp": "tsx src/extensions/news/server.ts",
-    "trading-mcp": "tsx src/extensions/trading/server.ts"
-  },
-  "engines": {
-    "node": ">=22"
+    "trading-mcp": "tsx src/extensions/trading/server.ts",
+    "build": "tsx scripts/build.ts",
+    "prepack": "pnpm build",
+    "core-mcp": "tsx src/cli.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@silencelaboratories/dkls-wasm-ll-node": "1.2.0",
     "fast-xml-parser": "5.12.1",
-    "mpc-server": "file:../../mpc-server",
     "viem": "2.58.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
     "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "mpc-server": "file:../../mpc-server"
   }
 }

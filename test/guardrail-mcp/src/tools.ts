@@ -2,11 +2,20 @@ import { parseUnits } from 'viem';
 
 import { config, legs, type Side } from './config.ts';
 import { logDecision } from './log.ts';
-import { getNews as newsFromExtension, quote as poolQuote } from './core/extensions.ts';
+import { getNews as newsFromExtension, quote as extensionQuote } from './core/extensions.ts';
 import { softLimits, verdict } from './policy/limits.ts';
 import { assessRisk } from './policy/risk.ts';
 import { agentAddress, publishDecision, sendToVault } from './signer.ts';
+import { quote as localQuote } from './trading/pool.ts';
 import { encodeSwap, hardLimits, vaultBalances } from './trading/vault.ts';
+
+/**
+ * A quote is needed to size a trade and set its minOut. With the Trading extension on, it comes
+ * from there (and its price impact is a soft-guardrail signal); with it off, the core reads the
+ * pool itself and the impact doesn't count.
+ */
+const poolQuote = (side: Side, amountIn: string) =>
+  config.extensions.includes('trading') ? extensionQuote(side, amountIn) : localQuote(side, amountIn);
 
 /** Plain functions behind the MCP tools, so scripts and tests can call them directly. */
 
@@ -16,6 +25,7 @@ function auditReasons(reasons: string[]): string[] {
 }
 
 export async function getNews(scope?: 'hedera' | 'market') {
+  if (!config.extensions.includes('news')) throw new Error('the News extension is not enabled (EXTENSIONS)');
   const news = await newsFromExtension(scope);
   return {
     source: 'news extension (guardrail-news MCP)',
@@ -37,7 +47,10 @@ export async function getRisk() {
     reasons: risk.reasons,
     softLimits: softLimits(risk.level, hard),
     hardLimits: hard,
-    market: { priceUsd: risk.volatility.priceUsd, priceChange: risk.volatility.priceChange, liquidityUsd: risk.volatility.liquidityUsd, source: risk.volatility.source },
+    extensions: config.extensions,
+    market: risk.volatility
+      ? { priceUsd: risk.volatility.priceUsd, priceChange: risk.volatility.priceChange, liquidityUsd: risk.volatility.liquidityUsd, source: risk.volatility.source }
+      : 'Trading extension off',
     note: 'Risk uses mainnet HBAR data; trades execute on the Hedera testnet pool, whose price differs.',
     demo: risk.demo,
   };
@@ -128,6 +141,7 @@ export async function vaultStatus() {
     vault: config.vault ?? null,
     agent,
     signer: config.signerUrl ? 'configured' : 'not configured (dry-run)',
+    extensions: config.extensions,
     balances,
     hardLimits: hard,
   };

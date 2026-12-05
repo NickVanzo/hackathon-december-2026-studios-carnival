@@ -88,6 +88,30 @@ export function toUnits(amount: string, decimals: number): bigint {
   return BigInt(match[1] ?? "0") * 10n ** BigInt(decimals) + BigInt(fraction === "" ? "0" : fraction);
 }
 
+/**
+ * A read-only provider on Hedera testnet's public JSON-RPC relay, for `eth_call` and receipts.
+ * Reads go here instead of MetaMask, so loading the page never asks MetaMask for anything.
+ */
+export const hederaReadProvider: EthereumProvider = {
+  async request({ method, params = [] }) {
+    const response = await fetch(HEDERA_TESTNET.rpcUrls[0], {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    const payload: unknown = await response.json();
+    if (!isRecord(payload) || !response.ok) {
+      throw new Error(`Hedera RPC ${method} failed (HTTP ${response.status})`);
+    }
+    if (isRecord(payload["error"])) {
+      throw new Error(`Hedera RPC ${method}: ${String(payload["error"]["message"])}`);
+    }
+    return payload["result"];
+  },
+  on() {},
+  removeListener() {},
+};
+
 export function hashscanTx(hash: string): string {
   return `https://hashscan.io/testnet/transaction/${hash}`;
 }

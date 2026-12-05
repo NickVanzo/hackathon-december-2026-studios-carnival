@@ -8,6 +8,20 @@ export type Side = 'HBAR->USDC' | 'USDC->HBAR';
 
 const env = process.env;
 
+export const EXTENSION_NAMES = ['news', 'trading'] as const;
+export type ExtensionName = (typeof EXTENSION_NAMES)[number];
+
+/** EXTENSIONS=news,trading (default), news, trading or none. Each enabled extension adds its signals to the soft guardrails. */
+function parseExtensions(raw: string | undefined): ExtensionName[] {
+  if (raw === undefined || raw.trim() === '') return [...EXTENSION_NAMES];
+  const names = raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (names.length === 1 && names[0] === 'none') return [];
+  for (const n of names) {
+    if (!(EXTENSION_NAMES as readonly string[]).includes(n)) throw new Error(`EXTENSIONS: unknown extension "${n}" (use news, trading or none)`);
+  }
+  return EXTENSION_NAMES.filter((n) => names.includes(n));
+}
+
 function num(name: string, fallback: number): number {
   const raw = env[name];
   if (raw === undefined || raw === '') return fallback;
@@ -23,6 +37,7 @@ export const config = {
   signerUrl: env.SIGNER_URL || undefined,
   credentialsPath: env.AGENT_CREDENTIALS || undefined,
   demoScenario: env.DEMO_SCENARIO || undefined,
+  extensions: parseExtensions(env.EXTENSIONS),
   logFile: env.GUARDRAIL_LOG ?? `${env.HOME ?? '.'}/.guardrail/decisions.jsonl`,
   cacheTtlMs: num('CACHE_TTL_MS', 120_000),
 
@@ -57,8 +72,8 @@ export const config = {
     impactRedPct: num('IMPACT_RED_PCT', 3),
   },
 
-  /** Share of the hard limits the soft layer allows at each level. */
-  multipliers: { GREEN: 1, AMBER: 0.25, RED: 1 } satisfies Record<Level, number>,
+  /** Share of the hard limits the soft layer allows at each level. AMBER_SIZE_PCT sets how strict AMBER is. */
+  multipliers: { GREEN: 1, AMBER: num('AMBER_SIZE_PCT', 25) / 100, RED: 1 } satisfies Record<Level, number>,
 
   /**
    * Hard limits used only when no VAULT is configured (dry-run development).

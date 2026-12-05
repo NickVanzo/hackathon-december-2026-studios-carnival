@@ -3,12 +3,19 @@ import helmet from '@fastify/helmet';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
 
 import { authRoutes } from '#src/routes/auth.ts';
+import { ensRoutes } from '#src/routes/ens.ts';
 import { logRoutes } from '#src/routes/log.ts';
 import { signRoutes } from '#src/routes/sign.ts';
 import { walletRoutes } from '#src/routes/wallets.ts';
 import { ChallengeStore } from '#src/auth/challenges.ts';
 import { BODY_LIMIT_BYTES, LOG_RATE_LIMIT, LOG_RATE_WINDOW_MS } from '#src/constants.ts';
 import type { Config } from '#src/config.ts';
+import {
+  createEnsPublisher,
+  createHederaVaultReader,
+  createViemEnsChain,
+  type EnsPublisher,
+} from '#src/ens/publisher.ts';
 import { getErrorMessage } from '#src/errors.ts';
 import { createHederaPublisher, type DecisionPublisher } from '#src/logging/publisher.ts';
 import { RateLimiter } from '#src/logging/rate-limit.ts';
@@ -20,6 +27,7 @@ export type BuildAppOptions = {
   now?: () => number;
   logger?: boolean;
   publisher?: DecisionPublisher;
+  ens?: EnsPublisher | null;
 };
 
 /**
@@ -28,6 +36,7 @@ export type BuildAppOptions = {
  * @param config - Validated server configuration.
  * @param options - `now` injects the clock; `logger` turns request logging on or off; `publisher`
  *   replaces the Hedera publisher. Without it, `config.hedera` decides whether one is created.
+ *   `ens` replaces the ENS publisher (null turns ENS off). Without it, `config.ens` decides.
  * @returns A Fastify instance that has not started listening.
  * @throws {Error} When `config.hedera` holds an operator key that cannot be parsed.
  */
@@ -43,7 +52,7 @@ export async function buildApp(
   await app.register(helmet);
   await app.register(cors, {
     origin: config.dashboardOrigin,
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PUT'],
     allowedHeaders: ['content-type', 'authorization'],
   });
   app.setErrorHandler((error: FastifyError, _request, reply) => {
@@ -65,7 +74,20 @@ export async function buildApp(
   });
   const limiter = new RateLimiter(LOG_RATE_LIMIT, LOG_RATE_WINDOW_MS, now);
   await app.register(logRoutes, { store, publisher, limiter, now });
+  const ens = options.ens === undefined ? createEns(config) : options.ens;
+  await app.register(ensRoutes, { store, challenges, ens });
   return app;
+}
+
+function createEns(config: Config): EnsPublisher | null {
+  if (config.ens === null) {
+    return null;
+  }
+  return createEnsPublisher(
+    config.ens,
+    createViemEnsChain(config.ens),
+    createHederaVaultReader(config.ens.hederaRpcUrl),
+  );
 }
 
 function createPublisher(config: Config): DecisionPublisher | null {

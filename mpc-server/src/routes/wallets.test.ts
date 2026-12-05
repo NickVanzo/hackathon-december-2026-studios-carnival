@@ -43,6 +43,7 @@ describe('POST /wallets', () => {
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
       hedera: null,
+      ens: null,
     };
     app = await buildApp(config, { logger: false });
   });
@@ -230,6 +231,7 @@ describe('GET /wallets', () => {
         dataDir: path.join(tmpRoot, 'data'),
         dashboardOrigin: DASHBOARD_ORIGIN,
         hedera: null,
+        ens: null,
       },
       { logger: false },
     );
@@ -351,6 +353,7 @@ describe('CORS', () => {
         dataDir: path.join(tmpRoot, 'data'),
         dashboardOrigin: DASHBOARD_ORIGIN,
         hedera: null,
+        ens: null,
       },
       { logger: false },
     );

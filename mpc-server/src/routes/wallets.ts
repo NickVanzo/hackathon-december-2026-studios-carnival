@@ -25,6 +25,8 @@ export type WalletSummary = {
   walletId: string;
   address: Address;
   createdAt: string;
+  /** Present once the agent's ENS records have been published. */
+  ensName?: string;
 };
 
 export type WalletRouteDeps = {
@@ -35,7 +37,7 @@ export type WalletRouteDeps = {
 
 const HEX_SIGNATURE_PATTERN = /^0x[0-9a-fA-F]+$/;
 
-const hexSignatureSchema = z.custom<Hex>(
+export const hexSignatureSchema = z.custom<Hex>(
   (value) => typeof value === 'string' && HEX_SIGNATURE_PATTERN.test(value),
 );
 
@@ -88,7 +90,15 @@ export async function walletRoutes(app: FastifyInstance, deps: WalletRouteDeps):
 }
 
 function toWalletSummary(record: WalletRecord): WalletSummary {
-  return { walletId: record.id, address: record.address, createdAt: record.createdAt };
+  const summary: WalletSummary = {
+    walletId: record.id,
+    address: record.address,
+    createdAt: record.createdAt,
+  };
+  if (record.ensName !== undefined) {
+    summary.ensName = record.ensName;
+  }
+  return summary;
 }
 
 function parseUserPublicKey(raw: string): Buffer | undefined {

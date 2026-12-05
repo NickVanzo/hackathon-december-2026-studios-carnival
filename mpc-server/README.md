@@ -36,12 +36,20 @@ MPC_MASTER_KEY=$(openssl rand -hex 32) DASHBOARD_ORIGIN=http://localhost:5173 pn
 Environment variables, read once at startup. The server exits when a required variable is missing or
 malformed.
 
-| Variable           | Required | Default                            | Meaning                                                                                                                                   |
-| ------------------ | -------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `MPC_MASTER_KEY`   | yes      | none                               | 32 bytes as 64 hex characters. Encrypts the server share. Keep it secret and keep it stable: changing it makes existing wallets unusable. |
-| `PORT`             | no       | `3000`                             | TCP port to listen on, on all interfaces.                                                                                                 |
-| `DATA_DIR`         | no       | `data` under the working directory | Directory holding one subdirectory per wallet. Resolved to an absolute path.                                                              |
-| `DASHBOARD_ORIGIN` | yes      | none                               | Origin allowed by CORS for the browser-called endpoints, e.g. `http://localhost:5173`.                                                    |
+| Variable              | Required               | Default                            | Meaning                                                                                                                                   |
+| --------------------- | ---------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `MPC_MASTER_KEY`      | yes                    | none                               | 32 bytes as 64 hex characters. Encrypts the server share. Keep it secret and keep it stable: changing it makes existing wallets unusable. |
+| `PORT`                | no                     | `3000`                             | TCP port to listen on, on all interfaces.                                                                                                 |
+| `DATA_DIR`            | no                     | `data` under the working directory | Directory holding one subdirectory per wallet. Resolved to an absolute path.                                                              |
+| `DASHBOARD_ORIGIN`    | yes                    | none                               | Origin allowed by CORS for the browser-called endpoints, e.g. `http://localhost:5173`.                                                    |
+| `HEDERA_OPERATOR_ID`  | no, with the other two | none                               | Hedera account that publishes decisions, e.g. `0.0.12345`.                                                                                |
+| `HEDERA_OPERATOR_KEY` | no, with the other two | none                               | Operator private key: DER hex starting `302`, or `0x`-prefixed 32-byte ECDSA hex. Never logged or returned.                               |
+| `HEDERA_TOPIC_ID`     | no, with the other two | none                               | Consensus topic that receives decisions, e.g. `0.0.67890`. See [Decision log](#decision-log).                                             |
+| `HEDERA_NETWORK`      | no                     | `testnet`                          | `testnet` or `mainnet`.                                                                                                                   |
+
+The three `HEDERA_*` variables are all set or all unset. If only some are set, the server exits at
+startup and names the missing ones. If none are set, the server runs and `POST /wallets/:id/log`
+returns `503 log_unavailable`.
 
 Other scripts:
 
@@ -203,6 +211,100 @@ transactions.
 
 Errors: `400 invalid_request`, `400 protocol_error`, `401 unauthorized`, `404 not_found`,
 `404 session_not_found`, `422 signature_mismatch` (the agent share does not belong to this wallet).
+
+### 6. `POST /wallets/:id/log`
+
+Publishes one risk decision from the agent to the wallet's decision log. See
+[Decision log](#decision-log) for the message format and limits.
+
+Headers: `authorization: Bearer <apiKey>`, `content-type: application/json`.
+
+Request:
+
+```json
+{
+  "decision": {
+    "ts": "2026-12-05T12:00:00.000Z",
+    "level": "GREEN",
+    "reasons": ["volatility within limits"],
+    "action": "swap",
+    "side": "HBAR->USDC",
+    "amountIn": "200",
+    "txHash": null,
+    "demo": false
+  }
+}
+```
+
+Response `200`:
+
+```json
+{ "topicId": "0.0.67890", "sequence": 12 }
+```
+
+`sequence` is the message's sequence number on the topic.
+
+Errors:
+
+- `400 invalid_request`: the body does not match the decision schema.
+- `400 decision_too_large`: the log envelope exceeds 1024 bytes. Nothing is published.
+- `401 unauthorized`: missing or wrong API key.
+- `404 not_found`: unknown wallet.
+- `429 rate_limited`: the wallet has made 30 calls in the last 60 seconds.
+- `502 log_failed`: Hedera did not accept the message.
+- `503 log_unavailable`: the server has no Hedera configuration.
+
+## Decision log
+
+When the `HEDERA_*` variables are set, each accepted decision is published as one message on a
+Hedera Consensus Service topic. The message is a JSON envelope:
+
+```json
+{
+  "v": 1,
+  "walletId": "<uuid>",
+  "wallet": "0x...",
+  "receivedAt": "<ISO 8601, set by the server>",
+  "decision": { "ts": "...", "level": "GREEN", "...": "..." }
+}
+```
+
+The `decision` object has these fields, and unknown fields are rejected:
+
+| Field      | Type                                       |
+| ---------- | ------------------------------------------ |
+| `ts`       | ISO 8601 datetime                          |
+| `level`    | `GREEN`, `AMBER` or `RED`                  |
+| `reasons`  | Up to 10 strings, each 1 to 200 characters |
+| `action`   | `swap` or `blocked`                        |
+| `side`     | `HBAR->USDC` or `USDC->HBAR`               |
+| `amountIn` | Decimal string, up to 40 characters        |
+| `txHash`   | `0x` plus 64 hex characters, or `null`     |
+| `demo`     | Boolean                                    |
+
+Limits:
+
+- The envelope is at most 1024 bytes of UTF-8, the size of one HCS message. Larger decisions get
+  `400 decision_too_large`.
+- Each wallet may make 30 calls per 60-second window. The 31st call gets `429 rate_limited`. Other
+  wallets are not affected.
+- Each published message costs the operator account HBAR.
+
+Setup:
+
+1. Create the topic with the operator account. The topic's submit key is the operator key, so only
+   the operator can publish to it:
+
+   ```sh
+   HEDERA_OPERATOR_ID=0.0.12345 HEDERA_OPERATOR_KEY=<key> pnpm create-topic
+   ```
+
+   The command prints the topic id and its HashScan URL.
+
+2. Set `HEDERA_OPERATOR_ID`, `HEDERA_OPERATOR_KEY` and `HEDERA_TOPIC_ID`, and optionally
+   `HEDERA_NETWORK`, then start the server.
+3. Messages appear at `https://hashscan.io/testnet/topic/<id>`, or `https://hashscan.io/mainnet/topic/<id>`
+   on mainnet.
 
 ### Wire messages
 

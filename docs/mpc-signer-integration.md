@@ -1,7 +1,6 @@
 # MPC signer: integration notes for the guardrail MCP
 
-For the author of `docs/guardrail-mcp-spec.md`. This replaces §7's `POST /sign` contract. `POST /log` is
-not covered here.
+For the author of `docs/guardrail-mcp-spec.md`. This replaces §7's `POST /sign` contract. `POST /log` is covered in §5.
 
 The signer (`mpc-server/`) is a real 2-of-3 threshold wallet (DKLs23). The private key never exists
 in one place. The server holds shard 0, the agent holds shard 1, and the user's shard 2 is stored
@@ -105,6 +104,74 @@ claude mcp add guardrail \
   -e VAULT=0x... -e SIGNER_URL=https://... \
   -- npx -y @studios-carnival/guardrail-mcp
 ```
+
+## 5. Log decisions with `submitDecision`, not `POST /log`
+
+The signer package exports `submitDecision`, which publishes a risk decision to the wallet's decision
+log. It uses the same credentials and transport as `signTransaction`, so the agent does not build the
+HTTP request itself.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { SigningError, submitDecision } from 'mpc-server';
+
+const credentials = JSON.parse(await readFile(process.env.AGENT_CREDENTIALS!, 'utf8'));
+
+try {
+  const { topicId, sequence } = await submitDecision({
+    baseUrl: process.env.SIGNER_URL!,
+    credentials,
+    decision: {
+      ts: new Date().toISOString(),
+      level: 'AMBER',
+      reasons: ['slippage above 1%'],
+      action: 'blocked',
+      side: 'USDC->HBAR',
+      amountIn: '50',
+      txHash: null,
+      demo: false,
+    },
+  });
+} catch (error) {
+  if (error instanceof SigningError) {
+    // error.status is the HTTP status (0 when no response was received); error.code is the code.
+  }
+  throw error;
+}
+```
+
+The decision fields are:
+
+- `ts`: ISO 8601 datetime.
+- `level`: `GREEN`, `AMBER` or `RED`.
+- `reasons`: up to 10 strings, each 1 to 200 characters.
+- `action`: `swap` or `blocked`.
+- `side`: `HBAR->USDC` or `USDC->HBAR`.
+- `amountIn`: decimal string, up to 40 characters.
+- `txHash`: `0x` plus 64 hex characters, or `null`.
+- `demo`: boolean.
+
+Unknown fields are rejected. The server adds the wallet id, the wallet address and the receive time.
+
+The response on success is `{ "topicId": "0.0.67890", "sequence": 12 }`. `topicId` is the decision
+log topic, and `sequence` is the message's sequence number on it.
+
+`submitDecision` throws `SigningError` with `status` and `code` for these responses:
+
+- `400 invalid_request`: the decision does not match the schema.
+- `400 decision_too_large`: the message exceeds 1024 bytes. Nothing is published.
+- `401 unauthorized`: bad API key.
+- `404 not_found`: unknown wallet.
+- `429 rate_limited`: more than 30 decisions for this wallet in 60 seconds.
+- `502 log_failed`: Hedera did not accept the message. Nothing is published.
+- `503 log_unavailable`: the server has no Hedera configuration. Nothing is published.
+
+A `status` of 0 means no response was read, so the message may or may not have been published. The
+client does not retry.
+
+`POST /wallets/:id/log` is the HTTP route behind this function. Its `{ "decision": ... }` body is the
+same as the body the spec would have sent to `POST /log`. The path is per wallet, and the call is
+authenticated with the same API key as signing.
 
 ## Mocking until the signer is deployed
 

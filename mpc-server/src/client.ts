@@ -4,6 +4,7 @@ import type { Address, Hex, TransactionSerializable, TransactionSerialized } fro
 import { z } from 'zod';
 
 import { CHAIN_PATH } from '#src/constants.ts';
+import { decisionSchema } from '#src/logging/decision.ts';
 import { fromWire, toWire, wireMessageSchema, type WireMessage } from '#src/mpc/wire.ts';
 import type { AgentCredentials } from '#src/routes/wallets.ts';
 import {
@@ -98,6 +99,26 @@ const finalizeResponse = z.object({
 
 const errorResponse = z.object({ error: z.string() });
 
+const decisionReceipt = z.object({
+  topicId: z.string().min(1),
+  sequence: z.number().int().nonnegative(),
+});
+
+/** A risk decision as accepted by `POST /wallets/:id/log`. */
+export type DecisionJson = z.input<typeof decisionSchema>;
+
+export type SubmitDecisionParams = {
+  /** Origin of the signer server, e.g. `https://signer.example:3000`. Must be http or https. */
+  baseUrl: string;
+  credentials: AgentCredentials;
+  decision: DecisionJson;
+  /** Replaces the global `fetch`; intended for tests. */
+  fetch?: typeof fetch;
+};
+
+/** Where a decision was published: the Hedera topic and the message's sequence number on it. */
+export type DecisionReceipt = z.output<typeof decisionReceipt>;
+
 /**
  * Signs a transaction with the wallet's agent shard, running party 1 of the DKLs23 protocol
  * against the signer server in three HTTP calls.
@@ -115,11 +136,7 @@ const errorResponse = z.object({ error: z.string() });
  */
 export async function signTransaction(params: SignTransactionParams): Promise<SignedTransaction> {
   assertCredentials(params.credentials);
-  const transport: Transport = {
-    baseUrl: parseBaseUrl(params.baseUrl),
-    apiKey: params.credentials.apiKey,
-    fetch: params.fetch ?? globalThis.fetch,
-  };
+  const transport = openTransport(params.baseUrl, params.credentials.apiKey, params.fetch);
   const transaction = parseTransaction(params.transaction);
   const digest = transactionDigest(transaction);
   const session = openSession(Buffer.from(params.credentials.keyshare, 'base64'));
@@ -138,6 +155,36 @@ export async function signTransaction(params: SignTransactionParams): Promise<Si
       session.free();
     });
   }
+}
+
+/**
+ * Publishes an agent's risk decision to the wallet's decision log. The server checks the API key,
+ * builds the log envelope and publishes it to the Hedera topic.
+ *
+ * @param params - Server origin, the agent credentials, and the decision.
+ * @returns The topic id and the sequence number the server reports for the message.
+ * @throws {TypeError} When `baseUrl` is not an http or https URL, or `credentials` is incomplete.
+ * @throws {SigningError} On a non-2xx response (`400 invalid_request`, `400 decision_too_large`,
+ *   `401 unauthorized`, `404 not_found`, `429 rate_limited`, `502 log_failed`,
+ *   `503 log_unavailable`), a network failure, or a malformed response.
+ */
+export async function submitDecision(params: SubmitDecisionParams): Promise<DecisionReceipt> {
+  assertCredentials(params.credentials);
+  const transport = openTransport(params.baseUrl, params.credentials.apiKey, params.fetch);
+  const path = `/wallets/${encodeURIComponent(params.credentials.walletId)}/log`;
+  return postJson(transport, path, { decision: params.decision }, decisionReceipt);
+}
+
+function openTransport(
+  baseUrl: string,
+  apiKey: string,
+  fetchImpl: typeof fetch | undefined,
+): Transport {
+  return {
+    baseUrl: parseBaseUrl(baseUrl),
+    apiKey,
+    fetch: fetchImpl ?? globalThis.fetch,
+  };
 }
 
 async function runRounds(round: Round): Promise<SignedTransaction> {

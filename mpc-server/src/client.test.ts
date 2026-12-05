@@ -9,8 +9,15 @@ import { recoverTransactionAddress } from 'viem';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '#src/app.ts';
-import { DigestMismatchError, signTransaction } from '#src/client.ts';
+import {
+  DigestMismatchError,
+  signTransaction,
+  SigningError,
+  submitDecision,
+  type DecisionJson,
+} from '#src/client.ts';
 import type { Config } from '#src/config.ts';
+import type { DecisionPublisher } from '#src/logging/publisher.ts';
 import type { UnsignedTransactionJson } from '#src/transactions.ts';
 import { createWallet, type CreatedWallet } from '#src/test-support/create-wallet.ts';
 
@@ -25,6 +32,17 @@ const EIP1559_TX: UnsignedTransactionJson = {
   gas: '21000',
   maxFeePerGas: '1000000000',
   maxPriorityFeePerGas: '1',
+};
+const TOPIC_ID = '0.0.777';
+const DECISION: DecisionJson = {
+  ts: '2026-12-05T12:00:00.000Z',
+  level: 'GREEN',
+  reasons: ['volatility within limits'],
+  action: 'swap',
+  side: 'HBAR->USDC',
+  amountIn: '200',
+  txHash: null,
+  demo: false,
 };
 const LEGACY_TX: UnsignedTransactionJson = {
   type: 'legacy',
@@ -45,8 +63,11 @@ async function listen(app: FastifyInstance): Promise<string> {
   return `http://127.0.0.1:${String(address.port)}`;
 }
 
-async function start(config: Config): Promise<Running> {
-  const app = await buildApp(config, { logger: false });
+async function start(
+  config: Config,
+  options: { publisher?: DecisionPublisher } = {},
+): Promise<Running> {
+  const app = await buildApp(config, { logger: false, ...options });
   return { app, baseUrl: await listen(app) };
 }
 
@@ -272,6 +293,102 @@ describe('signing across restarts', () => {
     TEST_TIMEOUT_MS,
   );
 });
+
+describe('submitDecision', () => {
+  let tmpRoot: string;
+  let config: Config;
+  let running: Running;
+  let wallet: CreatedWallet;
+
+  beforeEach(async () => {
+    tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'mpc-decision-'));
+    config = {
+      masterKey: randomBytes(32),
+      port: 0,
+      dataDir: path.join(tmpRoot, 'data'),
+      dashboardOrigin: DASHBOARD_ORIGIN,
+      hedera: null,
+    };
+    running = await start(config, { publisher: fakePublisher() });
+    wallet = await createWallet(running.app);
+  }, TEST_TIMEOUT_MS);
+
+  afterEach(async () => {
+    await running.app.close();
+    await rm(tmpRoot, { recursive: true, force: true });
+  });
+
+  it(
+    'returns the topic id and sequence number the server reports',
+    async () => {
+      const receipt = await submitDecision({
+        baseUrl: running.baseUrl,
+        credentials: wallet.agentCredentials,
+        decision: DECISION,
+      });
+
+      expect(receipt).toEqual({ topicId: TOPIC_ID, sequence: 1 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'throws SigningError with status 401 for a wrong API key',
+    async () => {
+      const attempt = submitDecision({
+        baseUrl: running.baseUrl,
+        credentials: { ...wallet.agentCredentials, apiKey: 'mpck_wrong' },
+        decision: DECISION,
+      });
+
+      await expect(attempt).rejects.toBeInstanceOf(SigningError);
+      await expect(attempt).rejects.toMatchObject({ status: 401, code: 'unauthorized' });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'throws SigningError with status 400 when the server rejects the decision',
+    async () => {
+      const attempt = submitDecision({
+        baseUrl: running.baseUrl,
+        credentials: wallet.agentCredentials,
+        decision: { ...DECISION, level: 'PURPLE' as DecisionJson['level'] },
+      });
+
+      await expect(attempt).rejects.toMatchObject({ status: 400, code: 'invalid_request' });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'throws SigningError with status 503 and code log_unavailable when the server has no publisher',
+    async () => {
+      await running.app.close();
+      running = await start(config);
+
+      const attempt = submitDecision({
+        baseUrl: running.baseUrl,
+        credentials: wallet.agentCredentials,
+        decision: DECISION,
+      });
+
+      await expect(attempt).rejects.toMatchObject({ status: 503, code: 'log_unavailable' });
+    },
+    TEST_TIMEOUT_MS,
+  );
+});
+
+function fakePublisher(): DecisionPublisher {
+  let sequence = 0;
+  return {
+    async publish() {
+      sequence += 1;
+      return { topicId: TOPIC_ID, sequence };
+    },
+    async close() {},
+  };
+}
 
 /** Replaces the `digest` field of a JSON response with another value, keeping the status. */
 async function rewriteDigest(response: Response, digest: string): Promise<Response> {

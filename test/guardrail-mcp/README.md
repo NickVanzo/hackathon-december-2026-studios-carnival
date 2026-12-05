@@ -72,8 +72,41 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 | `HARD_MAX_TRADE_HBAR` / `HARD_DAILY_CAP_HBAR` / `HARD_MAX_TRADE_USDC` / `HARD_DAILY_CAP_USDC` | 500 / 2000 / 1000 / 4000 | Dev hard limits when no `VAULT` is set |
 | `VOL_AMBER_PCT`, `VOL_RED_PCT`, `IMPACT_AMBER_PCT`, `IMPACT_RED_PCT`, `NEWS_WINDOW_HOURS`, `MARKET_SEVERE_FOR_AMBER` | 3, 8, 1, 3, 6, 3 | Thresholds |
 
+## Integration test (MCP ↔ MPC signer ↔ Hedera)
+
+```bash
+# 1. Run Nick's signer (feat/mpc-server) locally. Keep the same MPC_MASTER_KEY, or existing wallets become unusable
+cd mpc-server && MPC_MASTER_KEY=<64 hex> PORT=3917 DASHBOARD_ORIGIN=http://localhost:5173 pnpm start
+# 2. Create a wallet (what the website's Create button does)
+SIGNER_URL=http://localhost:3917 pnpm create-wallet ./agent-credentials.json
+# 3. Layer 1: MPC-sign a chainId 296 tx. Layer 2 (fund the agent with ~10 testnet HBAR first): associate USDC + swap 1 HBAR
+SIGNER_URL=http://localhost:3917 AGENT_CREDENTIALS=./agent-credentials.json pnpm integration
+```
+
+Passed on 2026-12-05:
+- [associate](https://hashscan.io/testnet/transaction/0x5783864c6d783a6463e0f7ea10a76968316026a12c54a2a12fa8697eec993654)
+- [swap 1 HBAR → 2.4625 USDC](https://hashscan.io/testnet/transaction/0x0c8a2dd5543e60498dfa0b8fa87fe84271f4d7ff1764c61e2a1d8f3ed3cea613)
+
+Layer 2 swaps straight from the agent wallet, as a **test only**; product trades go through the vault.
+
 ## Status
 
 - Done: data sources, risk engine, soft limits, the 5 tools, demo scenarios, MCP stdio.
-- **Signing:** `src/signer.ts` already prepares the EIP-1559 tx and calls `signTransaction` from `mpc-server`. That export isn't on `feat/mpc-server` yet, so set `SIGNER_URL` only once it lands, and add `"mpc-server": "file:../../mpc-server"`.
-- **Vault:** `src/trading/vault.ts` holds the ABI the contract must implement: `maxTradeIn`, `dailyCapIn`, `spentToday`, `paused`, `swap(tokenIn, tokenOut, amountIn, minOut, riskLevel, reasonCode)`, and the `GuardedSwap` event. Native HBAR is `address(0)`, in tinybars.
+- **Signing: works.** `src/mpc-client.ts` is the agent side of Nick's DKLs23 protocol, written from his tests, with the same signature as his planned `signTransaction` export. Once `mpc-server` exports it, swap the import in `signer.ts` and delete this file.
+- **Vault: deployed and tested.** The contracts are in [`../guardrail-vault`](../guardrail-vault) (`GuardedVault` + `VaultFactory`); addresses are in `deployment.testnet.json`.
+
+## Layer 3: MCP → MPC → GuardedVault → SaucerSwap
+
+```bash
+cd ../guardrail-vault && forge build && cd -
+# DEPLOYER_PRIVATE_KEY in ../guardrail-vault/.env (never committed). The deployer plays the user / vault owner
+AGENT_ADDRESS=0x... pnpm deploy-vault
+VAULT=0x... SIGNER_URL=... AGENT_CREDENTIALS=... pnpm vault-e2e    # SKIP_SWAP=1 checks only the reverts
+```
+
+Passed on 2026-12-05 with vault `0x869Ad6296F8c1612a9fc9F157435E920Fc479829`:
+- **MCP `swap` 2 HBAR at GREEN.** Signed with Nick's `signTransaction` and executed through the vault: [tx](https://hashscan.io/testnet/transaction/0xfd04c0bf3eb9926813c1bfdfe7955607bb5d99099afae740dc86c73f3bb8d9fb). It emitted `GuardedSwap(HBAR→USDC, 2 HBAR → 4.9247 USDC, riskLevel 0)` and used 183k gas. `spentToday` went up on-chain.
+- **Hard rules, with the MCP bypassed.** Each reverts with the exact custom error:
+  - `OverMaxTrade(25 HBAR > 20)`
+  - `SlippageTooLoose(minOut 1 < floor)`
+  - `NotAgent()` when the owner calls `swap`

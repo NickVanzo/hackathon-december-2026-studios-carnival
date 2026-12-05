@@ -37,6 +37,8 @@ ENV HOSTNAME=0.0.0.0
 
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+# The standalone server serves public/ (carousel videos) only if it is copied next to it
+COPY --from=builder /app/public ./public
 
 USER node
 EXPOSE 8080

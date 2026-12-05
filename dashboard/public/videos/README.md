@@ -1,13 +1,11 @@
 # Carousel videos
 
-Free stock clips from Pexels, used under the Pexels licence (https://www.pexels.com/license/).
-Each was cut to 8 s, cropped to 960×540, re-encoded as H.264 without audio.
+`hedera-dance.mp4` and `ens-dance.mp4` are the team's own clips (12 s each). The rest are free
+stock clips from Pexels, used under the Pexels licence (https://www.pexels.com/license/), each
+cut to at most 8 s. All are cropped to 960×540 and re-encoded as H.264 without audio.
 
 | File | Source | Author |
 |------|--------|--------|
-| 5155583.mp4 | https://www.pexels.com/video/breeze-blowing-flowering-plants-5155583/ | David Roberts |
-| 38214440.mp4 | https://www.pexels.com/video/misty-green-hills-under-dense-fog-38214440/ | Muhammed Shasal A V |
-| 31486758.mp4 | https://www.pexels.com/video/serene-meadow-with-wildflowers-at-sunset-31486758/ | Nancy Zjaba |
-| 854701.mp4 | https://www.pexels.com/video/purple-and-white-flowers-during-windy-day-854701/ | Pixabay |
-| 18545188.mp4 | https://www.pexels.com/video/into-the-mist-18545188/ | 8848px |
-| 33739036.mp4 | https://www.pexels.com/video/serene-meadow-with-vibrant-blue-cornflowers-33739036/ | Valerijs Makrekovs |
+| 15990782.mp4 | https://www.pexels.com/video/people-walking-on-a-pedestrian-zone-in-venice-italy-15990782/ | John Smith |
+| 29246600.mp4 | https://www.pexels.com/video/colorful-parade-of-masquerade-performers-in-street-29246600/ | Anya Juárez Tenorio |
+| 35665420.mp4 | https://www.pexels.com/video/charming-gondola-ride-on-venice-canal-35665420/ | Dawid Tkocz |

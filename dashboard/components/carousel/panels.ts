@@ -47,16 +47,45 @@ function fontFamily(): string {
   return family.trim() === "" ? "sans-serif" : family;
 }
 
+/** Bell-shaped falloff (stop, alpha): no visible rim where the glow ends. */
+const SCRIM_FALLOFF: readonly (readonly [number, number])[] = [
+  [0, 0.6],
+  [0.2, 0.56],
+  [0.4, 0.44],
+  [0.6, 0.26],
+  [0.75, 0.13],
+  [0.88, 0.04],
+  [1, 0],
+];
+
+/** A soft dark glow behind the text so it stays readable over bright video. */
+function drawScrim(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, canvas.width * 0.45);
+  for (const [stop, alpha] of SCRIM_FALLOFF) {
+    glow.addColorStop(stop, `rgba(2, 12, 12, ${alpha})`);
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, 0.5);
+  ctx.translate(-cx, -cy);
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, cy - cy / 0.5, canvas.width, canvas.height / 0.5);
+  ctx.restore();
+}
+
 function drawWord(canvas: HTMLCanvasElement, item: CarouselItem, family: string): void {
   const ctx = canvas.getContext("2d");
   if (ctx === null) throw new Error("Carousel: 2D canvas context unavailable for keyword text");
   const centre = canvas.width / 2;
   const maxWidth = canvas.width * 0.8;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawScrim(ctx, canvas);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(0, 60, 58, 0.45)";
-  ctx.shadowBlur = 28;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = 16;
   ctx.font = `500 ${WORD_FONT_PX}px ${family}`;
   ctx.letterSpacing = "0.08em";
   ctx.fillStyle = "#ffffff";
@@ -64,7 +93,7 @@ function drawWord(canvas: HTMLCanvasElement, item: CarouselItem, family: string)
   ctx.fillText(item.keyword.toUpperCase(), centre, keywordY, maxWidth);
   ctx.font = `400 ${TAGLINE_FONT_PX}px ${family}`;
   ctx.letterSpacing = "0.02em";
-  ctx.fillStyle = "rgba(230, 251, 248, 0.85)";
+  ctx.fillStyle = "#e6fbf8";
   ctx.fillText(item.tagline, centre, canvas.height / 2 + WORD_FONT_PX * 0.6, maxWidth);
 }
 

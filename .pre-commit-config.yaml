@@ -1,0 +1,21 @@
+repos:
+  - repo: local
+    hooks:
+      - id: mpc-server-lint
+        name: mpc-server lint
+        entry: pnpm -C mpc-server lint
+        language: system
+        pass_filenames: false
+        files: ^mpc-server/
+      - id: mpc-server-format
+        name: mpc-server format check
+        entry: pnpm -C mpc-server format:check
+        language: system
+        pass_filenames: false
+        files: ^mpc-server/
+      - id: mpc-server-typecheck
+        name: mpc-server typecheck
+        entry: pnpm -C mpc-server typecheck
+        language: system
+        pass_filenames: false
+        files: ^mpc-server/

@@ -209,7 +209,7 @@ Source of truth: `docs/mpc-signer-integration.md` on `feat/mpc-server`. In summa
 | Check | Status |
 |---|---|
 | The MPC key can sign Hedera EVM transactions | **OK**: secp256k1 and any chainId, so 296 works |
-| The agent address becomes a Hedera account | **To test**: the ~5 HBAR top-up auto-creates a "hollow" account. Its first transaction, sent through Hashio, must complete it |
+| The agent address becomes a Hedera account | **OK, verified 2026-12-05**: funding auto-created hollow account `0.0.11747853`, and its first MPC-signed tx through Hashio completed it (key → `ECDSA_SECP256K1`). Associate + swap succeeded on testnet. Gas note: Hedera charges ≥80% of the gas limit, so use `estimateGas`, not a fixed limit, and make the top-up ~10 HBAR |
 | MetaMask on Hedera testnet | The website adds the network with `wallet_addEthereumChain`: chainId 296, RPC `https://testnet.hashio.io/api` |
 | Non-MCP-specific | The stdio server works in Claude Code, Claude Desktop, Cursor and any other MCP client; only the install snippet differs |
 

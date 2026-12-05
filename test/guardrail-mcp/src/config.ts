@@ -72,8 +72,8 @@ export const config = {
     impactRedPct: num('IMPACT_RED_PCT', 3),
   },
 
-  /** Share of the hard limits the soft layer allows at each level. */
-  multipliers: { GREEN: 1, AMBER: 0.25, RED: 1 } satisfies Record<Level, number>,
+  /** Share of the hard limits the soft layer allows at each level. AMBER_SIZE_PCT sets how strict AMBER is. */
+  multipliers: { GREEN: 1, AMBER: num('AMBER_SIZE_PCT', 25) / 100, RED: 1 } satisfies Record<Level, number>,
 
   /**
    * Hard limits used only when no VAULT is configured (dry-run development).

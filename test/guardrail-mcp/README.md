@@ -94,6 +94,7 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 | `HEDERA_RPC` | `https://testnet.hashio.io/api` | |
 | `GUARDRAIL_LOG` | `~/.guardrail/decisions.jsonl` | Local JSONL log of every decision, dry-runs included (HCS gets real swaps and blocks) |
 | `HARD_MAX_TRADE_HBAR` / `HARD_DAILY_CAP_HBAR` / `HARD_MAX_TRADE_USDC` / `HARD_DAILY_CAP_USDC` | 500 / 2000 / 1000 / 4000 | Dev hard limits when no `VAULT` is set |
+| `AMBER_SIZE_PCT` | 25 | Share of the hard limits allowed per trade and per day while risk is AMBER |
 | `VOL_AMBER_PCT`, `VOL_RED_PCT`, `IMPACT_AMBER_PCT`, `IMPACT_RED_PCT`, `NEWS_WINDOW_HOURS`, `MARKET_SEVERE_FOR_AMBER` | 3, 8, 1, 3, 6, 3 | Thresholds |
 
 ## Integration test (MCP ↔ MPC signer ↔ Hedera)

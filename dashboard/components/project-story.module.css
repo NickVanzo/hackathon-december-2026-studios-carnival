@@ -30,7 +30,7 @@
 }
 
 .body {
-  max-width: 34ch;
+  max-width: 46ch;
   margin: 18px auto 0;
   font-size: clamp(16px, 1.6vw, 19px);
   line-height: 1.55;
@@ -44,7 +44,19 @@
   padding: 0 24px;
 }
 
+.lookup {
+  margin: 0 0 20px;
+  font-size: 15px;
+  text-align: center;
+  color: rgba(216, 246, 242, 0.72);
+}
+
+.lookup a {
+  color: #9fe7df;
+}
+
 .powered {
+  text-align: center;
   margin: 0;
   font-size: 13px;
   font-weight: 500;

@@ -32,7 +32,7 @@ export function WalletCards({ account, wallets, vaults, ensLabel, onPolicyCreate
     return <p className="muted">Loading wallets…</p>;
   }
   if (wallets.length === 0 && vaults.length === 0) {
-    return <p className="muted">No wallets yet. Create one to get started.</p>;
+    return <p className="muted">No wallets yet. Create one to start: it makes the agent's MPC wallet and downloads its shares file, which the server never shows again.</p>;
   }
   const entries = walletEntries(wallets, vaults);
   const index = Math.min(selected, entries.length - 1);

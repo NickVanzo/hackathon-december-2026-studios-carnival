@@ -11,13 +11,18 @@
     "start": "tsx src/index.ts",
     "smoke": "tsx scripts/smoke.ts",
     "typecheck": "tsc --noEmit",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "create-wallet": "tsx scripts/create-wallet.ts",
+    "integration": "tsx scripts/integration.ts",
+    "deploy-vault": "tsx scripts/deploy-vault.ts",
+    "vault-e2e": "tsx scripts/vault-e2e.ts"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@silencelaboratories/dkls-wasm-ll-node": "1.2.0",
     "fast-xml-parser": "5.12.1",
     "viem": "2.58.10",
     "zod": "4.6.7"

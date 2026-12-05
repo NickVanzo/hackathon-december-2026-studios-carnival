@@ -11,6 +11,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
+      '@silencelaboratories/dkls-wasm-ll-node':
+        specifier: 1.2.0
+        version: 1.2.0
       fast-xml-parser:
         specifier: 5.12.1
         version: 5.12.1
@@ -231,6 +234,9 @@ packages:
 
   '@scure/bip39@1.6.0':
     resolution: {integrity: sha512-+lF0BbLiJNwVlev4eKelw1WWLaiKXw7sSl8T6FvBlWkdX+94aGJ4o8XjUdlyhTCjd8c+B3KT3JfS8P0bLRNU6A==}
+
+  '@silencelaboratories/dkls-wasm-ll-node@1.2.0':
+    resolution: {integrity: sha512-99SdddSs3SWMoYFCPeI3r9Ze41Jl3B10Bm7PnS0e6MfXlFe6sn7TLMkqfulfVp37VvYc3Zx/1+hYwLWc7zuyTg==}
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
@@ -936,6 +942,8 @@ snapshots:
     dependencies:
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
+
+  '@silencelaboratories/dkls-wasm-ll-node@1.2.0': {}
 
   '@types/node@26.6.11':
     dependencies:

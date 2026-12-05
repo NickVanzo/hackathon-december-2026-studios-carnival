@@ -38,35 +38,68 @@ export async function sendToVault(data: Hex): Promise<SendResult> {
       unsignedTx: { to: vault ?? '0x0000000000000000000000000000000000000000', data, value: '0' },
     };
   }
-  const creds = await loadCredentials(config.credentialsPath!);
-  const req = await client.prepareTransactionRequest({
-    account: creds.address,
-    to: vault,
-    data,
-    value: 0n,
-    type: 'eip1559',
-  });
-  const transaction = {
-    type: 'eip1559',
-    chainId: config.chainId,
-    nonce: req.nonce,
-    to: vault,
-    data,
-    value: '0',
-    gas: req.gas.toString(),
-    maxFeePerGas: req.maxFeePerGas.toString(),
-    maxPriorityFeePerGas: req.maxPriorityFeePerGas.toString(),
-  } as const;
+  const { txHash, from } = await sendViaMpc({ to: vault, data });
+  return { mode: 'sent', txHash, from };
+}
 
-  // `mpc-server` exports signTransaction once Nick's signing slice lands; until then this throws clearly.
-  const moduleName = 'mpc-server';
-  let signTransaction: (args: unknown) => Promise<{ serializedSignedTransaction: Hex }>;
-  try {
-    ({ signTransaction } = await import(moduleName));
-  } catch {
-    throw new Error('MPC signing is not available yet: the mpc-server package (signTransaction) is not installed');
-  }
+/**
+ * Builds an EIP-1559 tx for Hedera testnet, MPC-signs it (agent shard local + server shard at
+ * SIGNER_URL) and broadcasts it. `value` is in weibars (1 HBAR = 10^18 on the JSON-RPC side).
+ */
+export async function sendViaMpc(args: { to: Address; data?: Hex; value?: bigint; gas?: bigint }): Promise<{ txHash: Hex; from: Address }> {
+  if (!config.signerUrl || !config.credentialsPath) throw new Error('SIGNER_URL and AGENT_CREDENTIALS are required');
+  const creds = await loadCredentials(config.credentialsPath);
+  const transaction = await buildTransaction(creds.address, args);
+  const signTransaction = await mpcSigner();
   const { serializedSignedTransaction } = await signTransaction({ baseUrl: config.signerUrl, credentials: creds, transaction });
   const txHash = await client.sendRawTransaction({ serializedTransaction: serializedSignedTransaction });
-  return { mode: 'sent', txHash, from: creds.address };
+  return { txHash, from: creds.address };
+}
+
+type SignFn = (params: {
+  baseUrl: string;
+  credentials: AgentCredentials;
+  transaction: Awaited<ReturnType<typeof buildTransaction>>;
+}) => Promise<{ serializedSignedTransaction: Hex }>;
+
+let signer: Promise<SignFn> | undefined;
+
+/**
+ * Nick's agent-side client: `signTransaction` from the `mpc-server` package (feat/mpc-server).
+ * Until that package is installed here (after the merge: "mpc-server": "file:../../mpc-server"),
+ * falls back to src/mpc-client.ts, a temporary copy of the same protocol. Delete it after the merge.
+ */
+export function mpcSigner(): Promise<SignFn> {
+  signer ??= (async () => {
+    const pkg = 'mpc-server';
+    try {
+      const mod = (await import(pkg)) as { signTransaction: SignFn };
+      console.error('guardrail: signing with mpc-server signTransaction (Nick)');
+      return mod.signTransaction;
+    } catch {
+      console.error('guardrail: mpc-server package not installed, using the temporary src/mpc-client.ts');
+      return (await import('./mpc-client.ts')).signTransaction as SignFn;
+    }
+  })();
+  return signer;
+}
+
+/** Fills nonce, gas and fees from Hashio. Fees: Hedera's gas price + 10% headroom, no tip. */
+export async function buildTransaction(from: Address, args: { to: Address; data?: Hex; value?: bigint; gas?: bigint }) {
+  const value = args.value ?? 0n;
+  const [nonce, gasPrice] = await Promise.all([client.getTransactionCount({ address: from }), client.getGasPrice()]);
+  const gas =
+    args.gas ??
+    (await client.estimateGas({ account: from, to: args.to, data: args.data, value }).then((g) => (g * 12n) / 10n).catch(() => 800_000n));
+  return {
+    type: 'eip1559',
+    chainId: config.chainId,
+    nonce,
+    to: args.to,
+    value: value.toString(),
+    ...(args.data ? { data: args.data } : {}),
+    gas: gas.toString(),
+    maxFeePerGas: ((gasPrice * 11n) / 10n).toString(),
+    maxPriorityFeePerGas: '0',
+  } as const;
 }

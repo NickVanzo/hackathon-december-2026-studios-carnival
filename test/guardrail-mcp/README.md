@@ -1,4 +1,4 @@
-# guardrail-mcp (test build)
+# hedera-guardrail-mcp
 
 A **core MCP** and two **extension MCPs** that let an AI agent trade HBAR ⇄ USDC on Hedera testnet (SaucerSwap V1) within two guardrail layers.
 
@@ -21,35 +21,43 @@ Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that ca
   - **RED** = exits (HBAR→USDC) only.
 - **Hard guardrails (the `GuardedVault` contract).** Fixed on-chain limits the agent can never exceed.
 
-Each extension also runs standalone in any MCP client: `pnpm news-mcp`, `pnpm trading-mcp`.
+## Install (no clone needed)
 
-Full design: [`docs/guardrail-mcp-spec.md`](../../docs/guardrail-mcp-spec.md).
+Needs Node 20+ and Claude Code. The website (create wallet → create vault → deposit) shows this command filled in:
 
-## Run
+```bash
+claude mcp add guardrail \
+  -e VAULT=0x... -e SIGNER_URL=https://mpc.xseedevelopment.com \
+  -e AGENT_CREDENTIALS=$HOME/Downloads/agent-credentials-<id>.json \
+  -e EXTENSIONS=news,trading \
+  -- npx -y hedera-guardrail-mcp
+```
+
+**Choose the extensions** with `EXTENSIONS`. Risk is the worst of the enabled signals.
+
+| `EXTENSIONS` | Soft guardrails from |
+|---|---|
+| `news,trading` (default) | headlines + HBAR volatility + pool price impact |
+| `news` | headlines only |
+| `trading` | volatility + price impact only |
+| `none` | nothing: the agent trades with only the vault's hard limits |
+
+**Or use one extension on its own**, read-only, with no vault: `npx -y hedera-guardrail-mcp news` or `npx -y hedera-guardrail-mcp trading`.
+
+Try it without a vault or signer (dry-run): `claude mcp add guardrail -e DEMO_SCENARIO=bad_news -- npx -y hedera-guardrail-mcp`.
+
+## Develop
 
 ```bash
 pnpm install
 pnpm smoke                       # calls every tool against live data
 DEMO_SCENARIO=hack pnpm demo     # one buy and one sell under a demo scenario
 pnpm typecheck
+pnpm build                       # bundles dist/ (Nick's mpc-server client is bundled in)
+claude mcp add guardrail -- npx tsx "$PWD/src/cli.ts"   # from source
 ```
 
-Add it to Claude Code (dry-run, no vault or signer needed):
-
-```bash
-claude mcp add guardrail -- npx tsx "$PWD/src/index.ts"
-# demo scenario:
-claude mcp add guardrail -e DEMO_SCENARIO=bad_news -- npx tsx "$PWD/src/index.ts"
-```
-
-With a vault and the MPC signer:
-
-```bash
-claude mcp add guardrail \
-  -e VAULT=0x... -e SIGNER_URL=https://... \
-  -e AGENT_CREDENTIALS=$HOME/.guardrail/agent-credentials.json \
-  -- npx tsx "$PWD/src/index.ts"
-```
+Release: `npm publish` from this folder (runs the build first).
 
 ## Core tools (what Claude sees)
 
@@ -81,6 +89,7 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 | `VAULT` | unset | `GuardedVault` address. Unset means the hard limits come from `HARD_*` and swaps run as dry-run |
 | `SIGNER_URL` | unset | Nick's MPC signer (`feat/mpc-server`). Unset means dry-run |
 | `AGENT_CREDENTIALS` | unset | Path to `agent-credentials.json`, downloaded from the website |
+| `EXTENSIONS` | `news,trading` | Which extension MCPs feed the soft guardrails: `news`, `trading`, both, or `none` |
 | `DEMO_SCENARIO` | unset | `bad_news` (news AMBER), `hack` (news RED), `vol_spike` (market AMBER), `crash` (market RED) |
 | `HEDERA_RPC` | `https://testnet.hashio.io/api` | |
 | `GUARDRAIL_LOG` | `~/.guardrail/decisions.jsonl` | Local JSONL log of every decision, dry-runs included (HCS gets real swaps and blocks) |
@@ -131,3 +140,7 @@ Passed on 2026-12-05 with vault `0x869Ad6296F8c1612a9fc9F157435E920Fc479829`:
   - `OverMaxTrade(25 HBAR > 20)`
   - `SlippageTooLoose(minOut 1 < floor)`
   - `NotAgent()` when the owner calls `swap`
+
+## Licence
+
+Apache-2.0. MPC signing uses `@silencelaboratories/dkls-wasm-ll-node`, installed from npm under its own non-commercial licence; see `mpc-server/NOTICE-SILENCE-LABORATORIES.md` in the repo.

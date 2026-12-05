@@ -10,8 +10,14 @@ import {
   createVault,
   DEFAULT_LIMITS,
   deposit,
+  DEMO_SCENARIOS,
+  EXTENSIONS,
   installCommand,
   listVaults,
+  standaloneCommand,
+  type DemoScenario,
+  type ExtensionId,
+  type McpOptions,
   type VaultLimits,
   type VaultSummary,
 } from "@/lib/vault";
@@ -44,6 +50,12 @@ export function VaultPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
+  const [mcp, setMcp] = useState<McpOptions>({ extensions: ["news", "trading"], demoScenario: "" });
+
+  function toggleExtension(id: ExtensionId): void {
+    const on = mcp.extensions.includes(id);
+    setMcp({ ...mcp, extensions: EXTENSIONS.map((e) => e.id).filter((e) => (e === id ? !on : mcp.extensions.includes(e))) });
+  }
 
   const newest = wallets?.at(-1)?.address ?? "";
   const selectedAgent = agent || newest;
@@ -172,7 +184,7 @@ export function VaultPanel({
                     {walletId === undefined ? (
                       "agent wallet not on this signer"
                     ) : (
-                      <pre>{installCommand(vault, getServerUrl(), `agent-credentials-${walletId}.json`)}</pre>
+                      <pre>{installCommand(vault, getServerUrl(), `agent-credentials-${walletId}.json`, mcp)}</pre>
                     )}
                   </td>
                 </tr>
@@ -180,6 +192,37 @@ export function VaultPanel({
             })}
           </tbody>
         </table>
+      )}
+
+      {vaults.length > 0 && (
+        <fieldset>
+          <legend>Soft guardrails: pick the extensions for the guardrail MCP</legend>
+          {EXTENSIONS.map((e) => (
+            <label key={e.id}>
+              <input type="checkbox" checked={mcp.extensions.includes(e.id)} onChange={() => toggleExtension(e.id)} />{" "}
+              {e.label}: {e.detail}{" "}
+            </label>
+          ))}
+          <label>
+            {" "}
+            Demo scenario{" "}
+            <select value={mcp.demoScenario} onChange={(e) => setMcp({ ...mcp, demoScenario: e.target.value as DemoScenario })}>
+              {DEMO_SCENARIOS.map((s) => (
+                <option key={s} value={s}>
+                  {s === "" ? "none (live data)" : s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {mcp.extensions.length === 0
+              ? "No extensions: the agent trades with only the vault's hard limits."
+              : "Risk is the worst of the enabled signals: GREEN = full limits, AMBER = 25%, RED = exits to USDC only. The vault's hard limits always apply."}{" "}
+            Needs Node 20+ and Claude Code; the command above updates as you choose.
+          </p>
+          <p>Or add an extension on its own (read-only signals, no vault):</p>
+          <pre>{EXTENSIONS.map((e) => standaloneCommand(e.id)).join("\n")}</pre>
+        </fieldset>
       )}
 
       {notice !== null && <p>{notice}</p>}

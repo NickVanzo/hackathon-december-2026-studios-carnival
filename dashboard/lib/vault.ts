@@ -10,7 +10,6 @@ declare global {
   namespace NodeJS {
     interface ProcessEnv {
       NEXT_PUBLIC_VAULT_FACTORY?: string;
-      NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY?: string;
     }
   }
 }
@@ -47,8 +46,22 @@ export function getFactoryAddress(): string {
   return process.env.NEXT_PUBLIC_VAULT_FACTORY ?? DEFAULT_FACTORY;
 }
 
-export function getMcpEntry(): string {
-  return process.env.NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY ?? "<repo>/test/guardrail-mcp/src/index.ts";
+/** The guardrail MCP on npm (test/guardrail-mcp on main). */
+export const MCP_PACKAGE = "hedera-guardrail-mcp";
+
+/** Extension MCPs the core can use for soft guardrails. Each one adds its signals; none = hard limits only. */
+export const EXTENSIONS = [
+  { id: "news", label: "News", detail: "Hedera + crypto headlines (hacks, exploits, SEC...)" },
+  { id: "trading", label: "Trading", detail: "HBAR volatility + pool price impact" },
+] as const;
+export type ExtensionId = (typeof EXTENSIONS)[number]["id"];
+
+export const DEMO_SCENARIOS = ["", "bad_news", "hack", "vol_spike", "crash"] as const;
+export type DemoScenario = (typeof DEMO_SCENARIOS)[number];
+
+export interface McpOptions {
+  readonly extensions: readonly ExtensionId[];
+  readonly demoScenario: DemoScenario;
 }
 
 const word = (hex: string): string => hex.replace(/^0x/, "").toLowerCase().padStart(64, "0");
@@ -121,13 +134,21 @@ export async function listVaults(provider: EthereumProvider, owner: string): Pro
   );
 }
 
-/** The command that installs the guardrail MCP for this vault in Claude Code. */
-export function installCommand(vault: string, signerUrl: string, credentialsFile: string): string {
+/** The command that installs the guardrail core MCP for this vault in Claude Code. */
+export function installCommand(vault: string, signerUrl: string, credentialsFile: string, options: McpOptions): string {
+  const extensions = options.extensions.length === 0 ? "none" : options.extensions.join(",");
   return [
     "claude mcp add guardrail \\",
     `  -e VAULT=${vault} \\`,
     `  -e SIGNER_URL=${signerUrl} \\`,
     `  -e AGENT_CREDENTIALS=$HOME/Downloads/${credentialsFile} \\`,
-    `  -- npx tsx ${getMcpEntry()}`,
+    `  -e EXTENSIONS=${extensions} \\`,
+    ...(options.demoScenario === "" ? [] : [`  -e DEMO_SCENARIO=${options.demoScenario} \\`]),
+    `  -- npx -y ${MCP_PACKAGE}`,
   ].join("\n");
+}
+
+/** A read-only extension on its own, without the core (no vault, no trading). */
+export function standaloneCommand(extension: ExtensionId): string {
+  return `claude mcp add guardrail-${extension} -- npx -y ${MCP_PACKAGE} ${extension}`;
 }

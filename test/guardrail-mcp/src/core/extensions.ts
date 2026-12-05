@@ -9,18 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-import type { Side } from '../config.ts';
+import type { ExtensionName, Side } from '../config.ts';
 import type { NewsSignal } from '../news/score.ts';
 import type { VolatilitySignal } from '../trading/market.ts';
 import type { Quote } from '../trading/pool.ts';
 
-type ExtensionName = 'news' | 'trading';
-
-const TSX = fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url));
-const DEFAULT_SERVER: Record<ExtensionName, string> = {
-  news: fileURLToPath(new URL('../extensions/news/server.ts', import.meta.url)),
-  trading: fileURLToPath(new URL('../extensions/trading/server.ts', import.meta.url)),
-};
+/** From source (tsx) the extensions run as .ts files; from the npm package they are subcommands of the same CLI. */
+const FROM_SOURCE = import.meta.url.endsWith('.ts');
 const CALL_TIMEOUT_MS = 30_000;
 
 function commandFor(name: ExtensionName): { command: string; args: string[] } {
@@ -29,7 +24,14 @@ function commandFor(name: ExtensionName): { command: string; args: string[] } {
     const [command, ...args] = override.split(' ').filter(Boolean);
     return { command: command!, args };
   }
-  return { command: TSX, args: [DEFAULT_SERVER[name]] };
+  if (FROM_SOURCE) {
+    return {
+      command: fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url)),
+      args: [fileURLToPath(new URL(`../extensions/${name}/server.ts`, import.meta.url))],
+    };
+  }
+  // Bundled: this chunk sits next to dist/cli.js, which runs `cli.js news` / `cli.js trading`.
+  return { command: process.execPath, args: [fileURLToPath(new URL('./cli.js', import.meta.url)), name] };
 }
 
 const clients = new Map<ExtensionName, Promise<Client>>();

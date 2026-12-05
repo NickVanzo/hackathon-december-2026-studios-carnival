@@ -89,11 +89,6 @@ export function installCommand(
   return ["claude mcp add guardrail \\", ...env.map(([k, v]) => `  -e ${k}=${v} \\`), `  -- npx -y ${MCP_PACKAGE}`].join("\n");
 }
 
-/** A read-only extension on its own, without the core (no vault, no trading). */
-export function standaloneCommand(extension: ExtensionId): string {
-  return `claude mcp add guardrail-${extension} -- npx -y ${MCP_PACKAGE} ${extension}`;
-}
-
 const storageKey = (vault: string): string => `guardrail-mcp:${vault.toLowerCase()}`;
 
 function load(vault: string): McpOptions {

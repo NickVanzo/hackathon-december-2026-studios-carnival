@@ -3,7 +3,7 @@ import { generateKeyPairSync, type webcrypto } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { toHex } from 'viem';
 import type { Address } from 'viem';
-import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { generatePrivateKey, privateKeyToAccount, type LocalAccount } from 'viem/accounts';
 
 import type { AgentCredentials } from '#src/routes/wallets.ts';
 
@@ -26,11 +26,14 @@ type WalletResponse = {
  * fresh owner account, and posts a freshly generated X25519 user key.
  *
  * @param app - The application under test.
+ * @param account - Owner account that signs the challenge; a fresh random account by default.
  * @returns The created wallet, the owner address, and the user's X25519 private key.
  * @throws {Error} When the server does not answer 201.
  */
-export async function createWallet(app: FastifyInstance): Promise<CreatedWallet> {
-  const account = privateKeyToAccount(generatePrivateKey());
+export async function createWallet(
+  app: FastifyInstance,
+  account: LocalAccount = privateKeyToAccount(generatePrivateKey()),
+): Promise<CreatedWallet> {
   const { publicKey, privateKey } = generateKeyPairSync('x25519');
   const userPrivateKey = jwkField(privateKey.export({ format: 'jwk' }), 'd');
   const userPublicKey = jwkField(publicKey.export({ format: 'jwk' }), 'x');

@@ -115,7 +115,29 @@ copy of the agent share.
 Errors: `400 invalid_request`, `401 invalid_challenge` (unknown, expired, reused or wrongly signed
 challenge).
 
-### 3. `POST /wallets/:id/sign-sessions`
+### 3. `GET /wallets?owner=<address>`
+
+Lists the wallets created by an owner, oldest first. This route is unauthenticated: anyone who
+knows an owner address can see that owner's wallet addresses. Wallet addresses are public and no
+secret is returned.
+
+Request: query parameter `owner`, any valid EVM address in any letter case.
+
+Response `200`:
+
+```json
+{
+  "wallets": [{ "walletId": "<uuid>", "address": "0x...", "createdAt": "<ISO 8601>" }]
+}
+```
+
+The list is empty when the owner has no wallets. The response never includes API key hashes,
+public keys, owner addresses or key shares.
+
+Errors: `400 invalid_request` (`owner` is missing, repeated or not a valid address, or the query has
+any other parameter).
+
+### 4. `POST /wallets/:id/sign-sessions`
 
 Starts a signing session. This is round 1 of the protocol. The server parses the transaction, computes
 the digest, and checks its policies before it creates its half of the session.
@@ -161,7 +183,7 @@ message is not valid for this round), `401 unauthorized`, `403 policy_denied` (b
 and `reason`; no policy rules exist yet, so this is not returned today), `404 not_found` (unknown
 wallet), `429 too_many_sessions` (more than 5 open sessions for the wallet).
 
-### 4. `POST /wallets/:id/sign-sessions/:sessionId/presign`
+### 5. `POST /wallets/:id/sign-sessions/:sessionId/presign`
 
 Round 2. The session must be at round 1. Once this call takes the session, it is gone unless the call
 succeeds.
@@ -187,7 +209,7 @@ Response `200`:
 Errors: `400 invalid_request`, `400 protocol_error`, `401 unauthorized`, `404 not_found`,
 `404 session_not_found` (unknown, expired after 60 seconds, already used, or at another round).
 
-### 5. `POST /wallets/:id/sign-sessions/:sessionId/finalize`
+### 6. `POST /wallets/:id/sign-sessions/:sessionId/finalize`
 
 Round 3. The server combines the signature and checks that it recovers to the wallet address.
 
@@ -212,7 +234,7 @@ transactions.
 Errors: `400 invalid_request`, `400 protocol_error`, `401 unauthorized`, `404 not_found`,
 `404 session_not_found`, `422 signature_mismatch` (the agent share does not belong to this wallet).
 
-### 6. `POST /wallets/:id/log`
+### 7. `POST /wallets/:id/log`
 
 Publishes one risk decision from the agent to the wallet's decision log. See
 [Decision log](#decision-log) for the message format and limits.

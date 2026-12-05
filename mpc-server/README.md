@@ -251,7 +251,7 @@ Errors:
 - `401 unauthorized`: missing or wrong API key.
 - `404 not_found`: unknown wallet.
 - `429 rate_limited`: the wallet has made 30 calls in the last 60 seconds.
-- `502 log_failed`: Hedera did not accept the message.
+- `502 log_failed`: publishing failed or the receipt did not arrive (a receipt timeout can hide a published message).
 - `503 log_unavailable`: the server has no Hedera configuration.
 
 ## Decision log

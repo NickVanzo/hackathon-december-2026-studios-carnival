@@ -163,7 +163,8 @@ log topic, and `sequence` is the message's sequence number on it.
 - `401 unauthorized`: bad API key.
 - `404 not_found`: unknown wallet.
 - `429 rate_limited`: more than 30 decisions for this wallet in 60 seconds.
-- `502 log_failed`: Hedera did not accept the message. Nothing is published.
+- `502 log_failed`: publishing to Hedera failed or its receipt did not arrive. The message was most
+  likely not published, but a receipt timeout can hide a message that was.
 - `503 log_unavailable`: the server has no Hedera configuration. Nothing is published.
 
 A `status` of 0 means no response was read, so the message may or may not have been published. The

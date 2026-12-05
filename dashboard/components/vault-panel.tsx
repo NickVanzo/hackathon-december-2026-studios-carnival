@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { VaultCard } from "@/components/vault-card";
+import { checkLabel, getEnsParent, useEnsLabel } from "@/lib/ens";
 import { ensureAuthorized, getProvider } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx, hederaReadProvider } from "@/lib/hedera";
@@ -36,6 +37,8 @@ export function VaultPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
+  const [labelInput, setLabelInput] = useEnsLabel(account, wallets);
+  const labelCheck = checkLabel(labelInput);
 
   const newest = wallets?.at(-1)?.address ?? "";
   const selectedAgent = agent || newest;
@@ -77,6 +80,8 @@ export function VaultPanel({
 
   const walletIdFor = (address: string): string | null | undefined =>
     wallets === null ? null : wallets.find((w) => w.address.toLowerCase() === address.toLowerCase())?.walletId;
+  const ensNameFor = (address: string): string | null =>
+    wallets?.find((w) => w.address.toLowerCase() === address.toLowerCase())?.ensName ?? null;
 
   return (
     <section>
@@ -86,6 +91,26 @@ export function VaultPanel({
         change them, pause the agent or withdraw. <strong>Soft</strong>: the guardrail MCP tightens those limits when the news or the
         market turns risky.
       </p>
+
+      <div className="fields">
+        <label className="field">
+          <span>Your ENS label (names your agents on Sepolia)</span>
+          <input
+            value={labelInput}
+            placeholder="alice"
+            maxLength={32}
+            aria-invalid={labelCheck.error !== null}
+            onChange={(e) => setLabelInput(e.target.value)}
+          />
+          {labelCheck.label !== null ? (
+            <small>
+              Agents become <code>{"<code>"}.mcp.{labelCheck.label}.{getEnsParent()}</code>
+            </small>
+          ) : (
+            <small className={labelInput === "" ? "" : "error"}>{labelCheck.error}</small>
+          )}
+        </label>
+      </div>
 
       <details className="card" open={vaults !== null && vaults.length === 0}>
         <summary>
@@ -132,7 +157,15 @@ export function VaultPanel({
         <p className="muted">No vaults yet.</p>
       ) : (
         [...vaults].reverse().map(({ vault, agent: vaultAgent }) => (
-          <VaultCard key={vault} account={account} vault={vault} agent={vaultAgent} walletId={walletIdFor(vaultAgent)} />
+          <VaultCard
+            key={vault}
+            account={account}
+            vault={vault}
+            agent={vaultAgent}
+            walletId={walletIdFor(vaultAgent)}
+            ensName={ensNameFor(vaultAgent)}
+            ensLabel={labelCheck.label}
+          />
         ))
       )}
     </section>

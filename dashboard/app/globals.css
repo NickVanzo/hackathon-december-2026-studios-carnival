@@ -59,3 +59,6 @@ details summary { cursor: pointer; margin: 8px 0; }
 meter { width: 70px; vertical-align: middle; }
 .limits input { width: 70px; }
 @media (max-width: 760px) { .grid2, .extensions { grid-template-columns: 1fr; } }
+code { font-size: 13px; overflow-wrap: anywhere; }
+.field small { font-size: 12px; }
+input[aria-invalid="true"] { border-color: var(--red); }

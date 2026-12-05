@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { CopyBlock } from "@/components/copy-block";
+import { EnsName } from "@/components/ens-name";
 import { SoftGuardrails } from "@/components/soft-guardrails";
 import { ensureAuthorized, getProvider } from "@/lib/ethereum";
+import { ensAppUrl } from "@/lib/ens";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx, hederaReadProvider } from "@/lib/hedera";
 import { EXTENSIONS, installCommand, standaloneCommand, useMcpOptions } from "@/lib/mcp-config";
@@ -34,12 +36,18 @@ export function VaultCard({
   vault,
   agent,
   walletId,
+  ensName,
+  ensLabel,
 }: {
   readonly account: string;
   readonly vault: string;
   readonly agent: string;
   /** null while the signer's wallet list is loading; undefined when the agent isn't on this signer. */
   readonly walletId: string | null | undefined;
+  /** The agent's ENS name from the signer's wallet list, or null when it has none. */
+  readonly ensName: string | null;
+  /** The owner's ENS label, or null while it is empty or invalid. */
+  readonly ensLabel: string | null;
 }) {
   const [state, setState] = useState<VaultState | null>(null);
   const [trades, setTrades] = useState<AgentTrade[] | null>(null);
@@ -51,6 +59,8 @@ export function VaultCard({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const name = savedName ?? ensName;
 
   const refresh = useCallback(() => {
     readVault(hederaReadProvider, vault, agent).then(setState, (err: unknown) => setError(describeError(err)));
@@ -107,6 +117,14 @@ export function VaultCard({
               </span>
             )}
           </p>
+          {name !== null && (
+            <p className="muted">
+              ENS{" "}
+              <a href={ensAppUrl(name)} target="_blank" rel="noreferrer">
+                {name}
+              </a>
+            </p>
+          )}
         </div>
         {state !== null && <span className={`pill ${state.paused ? "RED" : "GREEN"}`}>{state.paused ? "Paused" : "Active"}</span>}
       </header>
@@ -267,6 +285,21 @@ export function VaultCard({
             <SoftGuardrails options={options} onChange={setOptions} state={state} />
           </section>
 
+          {typeof walletId === "string" && (
+            <section>
+              <h4>ENS name (Sepolia)</h4>
+              <EnsName
+                account={account}
+                vault={vault}
+                walletId={walletId}
+                label={ensLabel}
+                options={options}
+                name={name}
+                onSaved={setSavedName}
+              />
+            </section>
+          )}
+
           <section>
             <h4>Connect Claude</h4>
             {walletId === null ? (
@@ -276,9 +309,12 @@ export function VaultCard({
             ) : (
               <>
                 <p className="muted">
-                  Run in a terminal (needs Node 20+ and Claude Code), then start a new Claude session. Saved for this vault in your browser.
+                  Run in a terminal (needs Node 20+ and Claude Code), then start a new Claude session.{" "}
+                  {name === null
+                    ? "Saved for this vault in your browser."
+                    : "The agent loads its extensions, AMBER size, vault and signer from its ENS name."}
                 </p>
-                <CopyBlock text={installCommand(vault, getServerUrl(), `agent-credentials-${walletId}.json`, options)} />
+                <CopyBlock text={installCommand(vault, getServerUrl(), `agent-credentials-${walletId}.json`, options, name)} />
               </>
             )}
             <details>

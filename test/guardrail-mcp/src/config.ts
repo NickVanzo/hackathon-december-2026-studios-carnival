@@ -23,7 +23,7 @@ export const config = {
   signerUrl: env.SIGNER_URL || undefined,
   credentialsPath: env.AGENT_CREDENTIALS || undefined,
   demoScenario: env.DEMO_SCENARIO || undefined,
-  logFile: env.GUARDRAIL_LOG ?? 'guardrail-decisions.jsonl',
+  logFile: env.GUARDRAIL_LOG ?? `${env.HOME ?? '.'}/.guardrail/decisions.jsonl`,
   cacheTtlMs: num('CACHE_TTL_MS', 120_000),
 
   /** SaucerSwap V1 on Hedera testnet (verified on-chain 2026-12-05). */

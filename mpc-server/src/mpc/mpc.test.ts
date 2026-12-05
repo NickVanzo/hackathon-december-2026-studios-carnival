@@ -1,3 +1,4 @@
+import { secp256k1 } from '@noble/curves/secp256k1';
 import dkls, { type Keyshare, type Message } from '@silencelaboratories/dkls-wasm-ll-node';
 import { getAddress, hexToBytes, isAddress, keccak256, recoverAddress, toHex } from 'viem';
 import type { Address, Hex } from 'viem';
@@ -17,6 +18,8 @@ const { SignSession, Keyshare: KeyshareClass, Message: MessageClass } = dkls;
 const DIGEST: Hex = keccak256(toHex('mpc-core test transaction'));
 const DIGEST_BYTES = hexToBytes(DIGEST);
 const TIMEOUT_MS = 20_000;
+const CURVE_ORDER = secp256k1.CURVE.n;
+const HALF_CURVE_ORDER = CURVE_ORDER / 2n;
 
 type Shares = Awaited<ReturnType<typeof runDkg>>['shares'];
 
@@ -123,6 +126,68 @@ describe('signing with DKG shares', () => {
 
       await expect(
         assembleSignature(signature.r, signature.s, DIGEST, otherAddress),
+      ).rejects.toBeInstanceOf(SignatureMismatchError);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'normalises a high-S signature to low-S and still recovers to the wallet address',
+    async () => {
+      const signature = signWithShares(shares[SERVER_PARTY], shares[AGENT_PARTY]);
+      const original = BigInt(toHex(signature.s));
+      const highS = CURVE_ORDER - original;
+      const expectedLowS = original <= HALF_CURVE_ORDER ? original : highS;
+
+      const assembled = await assembleSignature(
+        signature.r,
+        hexToBytes(toHex(highS, { size: 32 })),
+        DIGEST,
+        address,
+      );
+
+      expect(BigInt(assembled.s)).toBe(expectedLowS);
+      expect(BigInt(assembled.s)).toBeLessThanOrEqual(HALF_CURVE_ORDER);
+      const recovered = await recoverAddress({
+        hash: DIGEST,
+        signature: { r: assembled.r, s: assembled.s, yParity: assembled.yParity },
+      });
+      expect(recovered).toBe(address);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rejects r equal to zero with SignatureMismatchError',
+    async () => {
+      const signature = signWithShares(shares[SERVER_PARTY], shares[AGENT_PARTY]);
+
+      await expect(
+        assembleSignature(new Uint8Array(32), signature.s, DIGEST, address),
+      ).rejects.toBeInstanceOf(SignatureMismatchError);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rejects s that is not 32 bytes with SignatureMismatchError',
+    async () => {
+      const signature = signWithShares(shares[SERVER_PARTY], shares[AGENT_PARTY]);
+
+      await expect(
+        assembleSignature(signature.r, signature.s.subarray(0, 31), DIGEST, address),
+      ).rejects.toBeInstanceOf(SignatureMismatchError);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rejects r at or above the curve order with SignatureMismatchError',
+    async () => {
+      const signature = signWithShares(shares[SERVER_PARTY], shares[AGENT_PARTY]);
+
+      await expect(
+        assembleSignature(new Uint8Array(32).fill(0xff), signature.s, DIGEST, address),
       ).rejects.toBeInstanceOf(SignatureMismatchError);
     },
     TIMEOUT_MS,

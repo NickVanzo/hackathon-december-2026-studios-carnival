@@ -21,6 +21,12 @@ export type AgentCredentials = {
   keyshare: string;
 };
 
+export type WalletSummary = {
+  walletId: string;
+  address: Address;
+  createdAt: string;
+};
+
 export type WalletRouteDeps = {
   store: WalletStore;
   challenges: ChallengeStore;
@@ -40,13 +46,24 @@ const createWalletBody = z.strictObject({
   userEncryptionPublicKey: z.string(),
 });
 
+const listWalletsQuery = z.strictObject({ owner: addressSchema });
+
 /**
- * Registers the wallet creation route, `POST /wallets`.
+ * Registers the wallet routes: `POST /wallets` to create and `GET /wallets` to list by owner.
  *
  * @param app - The Fastify instance to register routes on.
  * @param deps - Stores and clock used by the creation ceremony.
  */
 export async function walletRoutes(app: FastifyInstance, deps: WalletRouteDeps): Promise<void> {
+  app.get('/wallets', async (request, reply) => {
+    const parsed = listWalletsQuery.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid_request' });
+    }
+    const records = await deps.store.listByOwner(getAddress(parsed.data.owner));
+    return reply.code(200).send({ wallets: records.map(toWalletSummary) });
+  });
+
   app.post('/wallets', async (request, reply) => {
     const parsed = createWalletBody.safeParse(request.body);
     if (!parsed.success) {
@@ -68,6 +85,10 @@ export async function walletRoutes(app: FastifyInstance, deps: WalletRouteDeps):
       agentCredentials: credentials,
     });
   });
+}
+
+function toWalletSummary(record: WalletRecord): WalletSummary {
+  return { walletId: record.id, address: record.address, createdAt: record.createdAt };
 }
 
 function parseUserPublicKey(raw: string): Buffer | undefined {

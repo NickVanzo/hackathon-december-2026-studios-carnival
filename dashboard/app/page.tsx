@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { Hero } from "@/components/hero";
@@ -29,6 +30,7 @@ export default function Page() {
         <button type="button" className="secondary" onClick={() => showHero(true)}>
           ← Home
         </button>
+        <Link href="/agent">Look up an agent</Link>
       </nav>
       <WalletPanel key={account} account={account} />
       {error !== null && <p className="error">{error}</p>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { VaultPanel } from "@/components/vault-panel";
 import { WalletList } from "@/components/wallet-list";
 import { useCreateWallet } from "@/lib/use-create-wallet";
 import { useWallets } from "@/lib/use-wallets";
@@ -26,6 +27,7 @@ export function WalletPanel({ account }: { readonly account: string }) {
         </button>
       )}
       {createError !== null && <p>{createError}</p>}
+      <VaultPanel account={account} wallets={wallets} />
     </section>
   );
 }

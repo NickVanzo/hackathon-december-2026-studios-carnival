@@ -3,11 +3,14 @@ import helmet from '@fastify/helmet';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
 
 import { authRoutes } from '#src/routes/auth.ts';
+import { signRoutes } from '#src/routes/sign.ts';
 import { walletRoutes } from '#src/routes/wallets.ts';
 import { ChallengeStore } from '#src/auth/challenges.ts';
 import { BODY_LIMIT_BYTES } from '#src/constants.ts';
 import type { Config } from '#src/config.ts';
 import { getErrorMessage } from '#src/errors.ts';
+import { DklsRunner } from '#src/signing/dkls-runner.ts';
+import { SignSessionStore } from '#src/signing/sessions.ts';
 import { WalletStore } from '#src/wallets/store.ts';
 
 export type BuildAppOptions = {
@@ -45,6 +48,11 @@ export async function buildApp(
   const store = new WalletStore(config.dataDir, config.masterKey);
   await app.register(authRoutes, { challenges });
   await app.register(walletRoutes, { store, challenges, now });
+  const runner = new DklsRunner();
+  app.addHook('onClose', async () => {
+    await runner.close();
+  });
+  await app.register(signRoutes, { store, sessions: new SignSessionStore(now), runner });
   return app;
 }
 

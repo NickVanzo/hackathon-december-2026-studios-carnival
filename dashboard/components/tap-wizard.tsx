@@ -2,10 +2,12 @@
 
 import { Fragment, useState } from "react";
 
+import { SoftGuardrailsStep } from "@/components/soft-guardrails-step";
 import styles from "@/components/tap-wizard.module.css";
 import { ensureAuthorized, getProvider } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx } from "@/lib/hedera";
+import { DEFAULT_OPTIONS, EXTENSIONS, presetOf, PRESETS, saveOptions, type McpOptions } from "@/lib/mcp-config";
 import type { WalletSummary } from "@/lib/mpc-api";
 import { TAP_STEPS, type TapDraft, validateStep } from "@/lib/tap-validation";
 import { createVault, DEFAULT_LIMITS, type VaultLimits } from "@/lib/vault";
@@ -47,6 +49,13 @@ function AmountInput(props: {
   );
 }
 
+function softSummary(soft: McpOptions): string {
+  if (soft.extensions.length === 0) return "Off";
+  const signals = EXTENSIONS.filter((e) => soft.extensions.includes(e.id)).map((e) => e.label).join(" and ");
+  const preset = PRESETS.find((p) => p.id === presetOf(soft))?.label ?? "Custom";
+  return `${signals} · ${preset} · ${soft.numbers.amberSizePct}% of the limits at AMBER`;
+}
+
 function Review({ draft }: { readonly draft: TapDraft }) {
   const { limits } = draft;
   const rows: readonly [string, string, string][] = [
@@ -57,6 +66,7 @@ function Review({ draft }: { readonly draft: TapDraft }) {
     ["USDC daily cap", `${limits.dailyCapUsdc} USDC`, "The most USDC the agent may spend in a day"],
     ["Max slippage", `${limits.maxSlippagePercent}%`, "A swap reverts if the price moves more than this against you"],
     ["Gas for the agent", `${draft.gasTopUp} HBAR`, "Sent to the agent's wallet now, to pay transaction fees"],
+    ["Soft guardrails", softSummary(draft.soft), "Checked by the agent before each trade. Not part of the contract, so you can change them without a transaction"],
   ];
   return (
     <>
@@ -91,7 +101,7 @@ function useCreatePolicy(account: string, onCreated: (notice: string) => void): 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function create({ agent, limits, gasTopUp }: TapDraft): Promise<void> {
+  async function create({ agent, limits, gasTopUp, soft }: TapDraft): Promise<void> {
     const provider = getProvider();
     if (provider === undefined) {
       setError("MetaMask not found");
@@ -104,6 +114,7 @@ function useCreatePolicy(account: string, onCreated: (notice: string) => void): 
       await ensureAuthorized(provider, account);
       await ensureHederaTestnet(provider);
       const { vault, txHash } = await createVault(provider, account, agent, limits, gasTopUp);
+      saveOptions(vault, soft);
       onCreated(
         `Policy ${vault} created (${hashscanTx(txHash)}). ${gasTopUp} HBAR sent to the agent ` +
           "for gas. Deposit HBAR below to start.",
@@ -125,6 +136,7 @@ interface StepProps {
   readonly onAgent: (agent: string) => void;
   readonly onLimit: (key: keyof VaultLimits, value: string) => void;
   readonly onGas: (value: string) => void;
+  readonly onSoft: (soft: McpOptions) => void;
 }
 
 function AgentStep({ draft, wallets, onAgent }: StepProps) {
@@ -143,7 +155,7 @@ function AgentStep({ draft, wallets, onAgent }: StepProps) {
 }
 
 function StepBody(props: StepProps) {
-  const { step, draft, onLimit, onGas } = props;
+  const { step, draft, onLimit, onGas, onSoft } = props;
   if (step === 0) {
     return <AgentStep {...props} />;
   }
@@ -179,6 +191,9 @@ function StepBody(props: StepProps) {
         />
       </div>
     );
+  }
+  if (step === 3) {
+    return <SoftGuardrailsStep options={draft.soft} onChange={onSoft} maxTradeHbar={draft.limits.maxTradeHbar} />;
   }
   return <Review draft={draft} />;
 }
@@ -221,14 +236,15 @@ function WizardNav({ step, busy, blocked, onStep, onCancel, onCreate }: NavProps
   );
 }
 
-/** Four-step form that creates a Transaction Auth Policy (an on-chain guarded vault). */
+/** Five-step form that creates a Transaction Auth Policy (an on-chain guarded vault). */
 export function TapWizard({ account, wallets, onCreated, onCancel }: Props) {
   const [step, setStep] = useState(0);
   const [agent, setAgent] = useState("");
   const [limits, setLimits] = useState<VaultLimits>(DEFAULT_LIMITS);
   const [gasTopUp, setGasTopUp] = useState("10");
+  const [soft, setSoft] = useState<McpOptions>(DEFAULT_OPTIONS);
   const { busy, notice, error, create } = useCreatePolicy(account, onCreated);
-  const draft: TapDraft = { agent: agent || (wallets?.at(-1)?.address ?? ""), limits, gasTopUp };
+  const draft: TapDraft = { agent: agent || (wallets?.at(-1)?.address ?? ""), limits, gasTopUp, soft };
   const problem = validateStep(step, draft);
 
   return (
@@ -247,6 +263,7 @@ export function TapWizard({ account, wallets, onCreated, onCancel }: Props) {
         onAgent={setAgent}
         onLimit={(key, value) => setLimits({ ...limits, [key]: value })}
         onGas={setGasTopUp}
+        onSoft={setSoft}
       />
       {problem !== null && <p className="error">{problem}</p>}
       <WizardNav

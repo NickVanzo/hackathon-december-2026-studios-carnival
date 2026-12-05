@@ -1,11 +1,14 @@
+import { type McpOptions, validateOptions } from "@/lib/mcp-config";
 import type { VaultLimits } from "@/lib/vault";
 
-export const TAP_STEPS = ["Agent", "Spending limits", "Safety", "Review"] as const;
+export const TAP_STEPS = ["Agent", "Spending limits", "Safety", "Soft guardrails", "Review"] as const;
 
 export interface TapDraft {
   readonly agent: string;
   readonly limits: VaultLimits;
   readonly gasTopUp: string;
+  /** Soft-guardrail settings, saved for the new vault in this browser. */
+  readonly soft: McpOptions;
 }
 
 const DECIMAL = /^\d+(\.\d+)?$/;
@@ -48,6 +51,8 @@ export function validateStep(step: number, draft: TapDraft): string | null {
       return validateLimits(draft);
     case 2:
       return validateSafety(draft);
+    case 3:
+      return validateOptions(draft.soft);
     default:
       return null;
   }

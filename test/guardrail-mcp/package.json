@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MCP server: news + trading signals drive soft guardrails over on-chain hard limits (Hedera testnet, SaucerSwap V1)",
+  "description": "Guardrail core MCP + News and Trading extension MCPs: extension signals drive soft guardrails over on-chain hard limits (Hedera testnet, SaucerSwap V1)",
   "bin": {
     "guardrail-mcp": "src/index.ts"
   },
@@ -17,7 +17,9 @@
     "deploy-vault": "tsx scripts/deploy-vault.ts",
     "vault-e2e": "tsx scripts/vault-e2e.ts",
     "hcs-check": "tsx scripts/hcs-check.ts",
-    "vault-paths": "tsx scripts/vault-paths.ts"
+    "vault-paths": "tsx scripts/vault-paths.ts",
+    "news-mcp": "tsx src/extensions/news/server.ts",
+    "trading-mcp": "tsx src/extensions/trading/server.ts"
   },
   "engines": {
     "node": ">=22"

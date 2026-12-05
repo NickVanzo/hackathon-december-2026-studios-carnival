@@ -62,3 +62,52 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...VALID_ENV, PORT: 'abc' })).toThrow(/PORT/);
   });
 });
+
+describe('loadConfig Hedera settings', () => {
+  const HEDERA_ENV = {
+    HEDERA_OPERATOR_ID: '0.0.12345',
+    HEDERA_OPERATOR_KEY: `302e${'ab'.repeat(40)}`,
+    HEDERA_TOPIC_ID: '0.0.67890',
+  };
+
+  it('is null when no Hedera variable is set', () => {
+    expect(loadConfig({ ...VALID_ENV }).hedera).toBeNull();
+  });
+
+  it('reads all three variables and defaults the network to testnet', () => {
+    const config = loadConfig({ ...VALID_ENV, ...HEDERA_ENV });
+
+    expect(config.hedera).toEqual({
+      operatorId: '0.0.12345',
+      operatorKey: HEDERA_ENV.HEDERA_OPERATOR_KEY,
+      topicId: '0.0.67890',
+      network: 'testnet',
+    });
+  });
+
+  it('accepts HEDERA_NETWORK=mainnet', () => {
+    const config = loadConfig({ ...VALID_ENV, ...HEDERA_ENV, HEDERA_NETWORK: 'mainnet' });
+
+    expect(config.hedera?.network).toBe('mainnet');
+  });
+
+  it('names the missing variables without echoing any value', () => {
+    const partial = { ...VALID_ENV, HEDERA_OPERATOR_ID: '0.0.12345' };
+
+    expect(() => loadConfig(partial)).toThrow(/HEDERA_OPERATOR_KEY/);
+    expect(() => loadConfig(partial)).toThrow(/HEDERA_TOPIC_ID/);
+    expect(() => loadConfig(partial)).not.toThrow(/0\.0\.12345/);
+  });
+
+  it('throws when an ID is not of the form shard.realm.num', () => {
+    expect(() => loadConfig({ ...VALID_ENV, ...HEDERA_ENV, HEDERA_OPERATOR_ID: '12345' })).toThrow(
+      /HEDERA_OPERATOR_ID/,
+    );
+  });
+
+  it('throws when HEDERA_NETWORK is not testnet or mainnet', () => {
+    expect(() => loadConfig({ ...VALID_ENV, ...HEDERA_ENV, HEDERA_NETWORK: 'previewnet' })).toThrow(
+      /HEDERA_NETWORK/,
+    );
+  });
+});

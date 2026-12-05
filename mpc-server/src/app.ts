@@ -3,12 +3,15 @@ import helmet from '@fastify/helmet';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
 
 import { authRoutes } from '#src/routes/auth.ts';
+import { logRoutes } from '#src/routes/log.ts';
 import { signRoutes } from '#src/routes/sign.ts';
 import { walletRoutes } from '#src/routes/wallets.ts';
 import { ChallengeStore } from '#src/auth/challenges.ts';
-import { BODY_LIMIT_BYTES } from '#src/constants.ts';
+import { BODY_LIMIT_BYTES, LOG_RATE_LIMIT, LOG_RATE_WINDOW_MS } from '#src/constants.ts';
 import type { Config } from '#src/config.ts';
 import { getErrorMessage } from '#src/errors.ts';
+import { createHederaPublisher, type DecisionPublisher } from '#src/logging/publisher.ts';
+import { RateLimiter } from '#src/logging/rate-limit.ts';
 import { DklsRunner } from '#src/signing/dkls-runner.ts';
 import { SignSessionStore } from '#src/signing/sessions.ts';
 import { WalletStore } from '#src/wallets/store.ts';
@@ -16,14 +19,17 @@ import { WalletStore } from '#src/wallets/store.ts';
 export type BuildAppOptions = {
   now?: () => number;
   logger?: boolean;
+  publisher?: DecisionPublisher;
 };
 
 /**
  * Builds the HTTP application with its security middleware, stores and routes.
  *
  * @param config - Validated server configuration.
- * @param options - `now` injects the clock; `logger` turns request logging on or off.
+ * @param options - `now` injects the clock; `logger` turns request logging on or off; `publisher`
+ *   replaces the Hedera publisher. Without it, `config.hedera` decides whether one is created.
  * @returns A Fastify instance that has not started listening.
+ * @throws {Error} When `config.hedera` holds an operator key that cannot be parsed.
  */
 export async function buildApp(
   config: Config,
@@ -53,7 +59,20 @@ export async function buildApp(
     await runner.close();
   });
   await app.register(signRoutes, { store, sessions: new SignSessionStore(now), runner });
+  const publisher = options.publisher ?? createPublisher(config);
+  app.addHook('onClose', async () => {
+    await publisher?.close();
+  });
+  const limiter = new RateLimiter(LOG_RATE_LIMIT, LOG_RATE_WINDOW_MS, now);
+  await app.register(logRoutes, { store, publisher, limiter, now });
   return app;
+}
+
+function createPublisher(config: Config): DecisionPublisher | null {
+  if (config.hedera === null) {
+    return null;
+  }
+  return createHederaPublisher(config.hedera);
 }
 
 function sendError(reply: FastifyReply, error: FastifyError): FastifyReply {

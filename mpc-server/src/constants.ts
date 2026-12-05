@@ -8,3 +8,6 @@ export const CHALLENGE_TTL_MS = 300_000;
 export const SESSION_TTL_MS = 60_000;
 export const MAX_SESSIONS_PER_WALLET = 5;
 export const BODY_LIMIT_BYTES = 524_288;
+export const MAX_LOG_MESSAGE_BYTES = 1024;
+export const LOG_RATE_LIMIT = 30;
+export const LOG_RATE_WINDOW_MS = 60_000;

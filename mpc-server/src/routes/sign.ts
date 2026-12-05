@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Hex, TransactionSerializable } from 'viem';
 import { ZodError, z } from 'zod';
 
-import { apiKeyMatches } from '#src/auth/api-key.ts';
+import { authenticateWallet, AuthFailure } from '#src/auth/wallet-auth.ts';
 import { AGENT_PARTY, SERVER_PARTY } from '#src/constants.ts';
 import { assembleSignature, SignatureMismatchError } from '#src/mpc/signature.ts';
 import { wireMessageSchema, type WireMessage } from '#src/mpc/wire.ts';
@@ -10,7 +10,7 @@ import { evaluatePolicies } from '#src/policies.ts';
 import { ProtocolError, type DklsRunner } from '#src/signing/dkls-runner.ts';
 import { SignSessionStore, type SessionState } from '#src/signing/sessions.ts';
 import { parseTransaction, serializeSigned, transactionDigest } from '#src/transactions.ts';
-import { WalletNotFoundError, type WalletRecord, type WalletStore } from '#src/wallets/store.ts';
+import { WalletNotFoundError, type WalletStore } from '#src/wallets/store.ts';
 
 export type SignRouteDeps = {
   store: WalletStore;
@@ -97,7 +97,7 @@ async function respond(work: () => Promise<Outcome>): Promise<Outcome> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof SignFailure) {
+    if (error instanceof AuthFailure || error instanceof SignFailure) {
       return { status: error.status, body: { error: error.code } };
     }
     if (error instanceof ProtocolError) {
@@ -113,7 +113,7 @@ async function createSession(
   authorization: string | undefined,
   body: unknown,
 ): Promise<Outcome> {
-  const wallet = await authenticate(deps.store, walletId, authorization);
+  const wallet = await authenticateWallet(deps.store, walletId, authorization);
   const parsed = createBody.safeParse(body);
   if (!parsed.success) {
     throw new SignFailure(400, 'invalid_request');
@@ -160,7 +160,7 @@ async function presign(
   authorization: string | undefined,
   body: unknown,
 ): Promise<Outcome> {
-  await authenticate(deps.store, walletId, authorization);
+  await authenticateWallet(deps.store, walletId, authorization);
   const parsed = presignBody.safeParse(body);
   if (!parsed.success) {
     throw new SignFailure(400, 'invalid_request');
@@ -188,7 +188,7 @@ async function finalize(
   authorization: string | undefined,
   body: unknown,
 ): Promise<Outcome> {
-  await authenticate(deps.store, walletId, authorization);
+  await authenticateWallet(deps.store, walletId, authorization);
   const parsed = finalizeBody.safeParse(body);
   if (!parsed.success) {
     throw new SignFailure(400, 'invalid_request');
@@ -207,32 +207,6 @@ async function finalize(
       serializedSignedTransaction: serializeSigned(state.transaction, signature),
     },
   };
-}
-
-/**
- * Loads the wallet and checks the bearer API key. Runs before any session is touched.
- *
- * @throws {SignFailure} 404 `not_found` for an unknown wallet, 401 `unauthorized` for a missing
- *   or wrong key.
- */
-async function authenticate(
-  store: WalletStore,
-  walletId: string,
-  authorization: string | undefined,
-): Promise<WalletRecord> {
-  const wallet = await store.get(walletId);
-  if (wallet === null) {
-    throw new SignFailure(404, 'not_found');
-  }
-  const key = bearerKey(authorization);
-  if (key === undefined || !apiKeyMatches(key, wallet.apiKeyHash)) {
-    throw new SignFailure(401, 'unauthorized');
-  }
-  return wallet;
-}
-
-function bearerKey(header: string | undefined): string | undefined {
-  return /^Bearer (.+)$/.exec(header ?? '')?.[1];
 }
 
 /**

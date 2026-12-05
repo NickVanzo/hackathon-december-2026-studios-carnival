@@ -77,6 +77,7 @@ describe('signTransaction', () => {
       port: 0,
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
+      hedera: null,
     };
     running = await start(config);
     wallet = await createWallet(running.app);
@@ -231,6 +232,7 @@ describe('signing across restarts', () => {
       port: 0,
       dataDir: path.join(tmpRoot, 'data'),
       dashboardOrigin: DASHBOARD_ORIGIN,
+      hedera: null,
     };
   });
 

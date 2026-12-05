@@ -5,7 +5,7 @@ import "./globals.css";
 
 const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat" });
 
-export const metadata = { title: "HACKATON WITH LORENZO" };
+export const metadata = { title: "Carnival Security" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

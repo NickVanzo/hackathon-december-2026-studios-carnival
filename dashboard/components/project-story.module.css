@@ -1,0 +1,111 @@
+.story {
+  position: relative;
+  padding-bottom: 8vh;
+}
+
+.chapter {
+  display: grid;
+  place-items: center;
+  min-height: 80vh;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #9fe7df;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 54px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.body {
+  max-width: 34ch;
+  margin: 18px auto 0;
+  font-size: clamp(16px, 1.6vw, 19px);
+  line-height: 1.55;
+  color: rgba(216, 246, 242, 0.72);
+}
+
+.footer {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  padding: 0 24px;
+}
+
+.powered {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(216, 246, 242, 0.6);
+}
+
+.powered strong {
+  font-weight: 700;
+  color: #e6fbf8;
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    --shift: 48px;
+    animation: reveal linear both;
+    animation-timeline: view();
+  }
+
+  .footer .reveal {
+    animation-name: rise;
+    animation-range: entry 0% cover 35%;
+  }
+}
+
+@supports not (animation-timeline: view()) {
+  .story {
+    background: linear-gradient(to bottom, transparent, rgba(3, 5, 5, 0.85) 40vh);
+  }
+}
+
+@keyframes reveal {
+  0% {
+    opacity: 0;
+    translate: 0 var(--shift);
+  }
+  35%,
+  65% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 calc(var(--shift) * -1);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--shift);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    --shift: 0px;
+  }
+}

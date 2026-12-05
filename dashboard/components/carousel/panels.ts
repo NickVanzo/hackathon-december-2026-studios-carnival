@@ -21,6 +21,7 @@ const COPIES = 2;
 const VIDEO_ASPECT = 16 / 9;
 const WORD_CANVAS = { width: 1024, height: 576 };
 const WORD_FONT_PX = 60;
+const TAGLINE_FONT_PX = 30;
 
 export interface Ring {
   readonly group: Group;
@@ -46,30 +47,38 @@ function fontFamily(): string {
   return family.trim() === "" ? "sans-serif" : family;
 }
 
-function drawWord(canvas: HTMLCanvasElement, word: string, family: string): void {
+function drawWord(canvas: HTMLCanvasElement, item: CarouselItem, family: string): void {
   const ctx = canvas.getContext("2d");
   if (ctx === null) throw new Error("Carousel: 2D canvas context unavailable for keyword text");
+  const centre = canvas.width / 2;
+  const maxWidth = canvas.width * 0.8;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.font = `500 ${WORD_FONT_PX}px ${family}`;
-  ctx.letterSpacing = "0.08em";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#ffffff";
   ctx.shadowColor = "rgba(0, 60, 58, 0.45)";
   ctx.shadowBlur = 28;
-  ctx.fillText(word.toUpperCase(), canvas.width / 2, canvas.height / 2, canvas.width * 0.8);
+  ctx.font = `500 ${WORD_FONT_PX}px ${family}`;
+  ctx.letterSpacing = "0.08em";
+  ctx.fillStyle = "#ffffff";
+  const keywordY = canvas.height / 2 - TAGLINE_FONT_PX * 0.6;
+  ctx.fillText(item.keyword.toUpperCase(), centre, keywordY, maxWidth);
+  ctx.font = `400 ${TAGLINE_FONT_PX}px ${family}`;
+  ctx.letterSpacing = "0.02em";
+  ctx.fillStyle = "rgba(230, 251, 248, 0.85)";
+  ctx.fillText(item.tagline, centre, canvas.height / 2 + WORD_FONT_PX * 0.6, maxWidth);
 }
 
-function createWordTexture(word: string): CanvasTexture {
+function createWordTexture(item: CarouselItem): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = WORD_CANVAS.width;
   canvas.height = WORD_CANVAS.height;
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   const family = fontFamily();
-  drawWord(canvas, word, family);
-  void document.fonts.load(`500 ${WORD_FONT_PX}px ${family}`).then(() => {
-    drawWord(canvas, word, family);
+  drawWord(canvas, item, family);
+  const fonts = [`500 ${WORD_FONT_PX}px ${family}`, `400 ${TAGLINE_FONT_PX}px ${family}`];
+  void Promise.all(fonts.map((font) => document.fonts.load(font))).then(() => {
+    drawWord(canvas, item, family);
     texture.needsUpdate = true;
   });
   return texture;
@@ -105,7 +114,7 @@ function createPanelGeometry(count: number): { geometry: CylinderGeometry; size:
   return { geometry, size };
 }
 
-/** A continuous curved band of video panels joined by thin seams, each titled with its keyword. */
+/** A curved band of video panels joined by thin seams, each with a keyword and tagline. */
 export function createRing(items: readonly CarouselItem[], bg: Color): Ring {
   let disposed = false;
   const isDisposed = (): boolean => disposed;
@@ -115,7 +124,7 @@ export function createRing(items: readonly CarouselItem[], bg: Color): Ring {
     texture.colorSpace = SRGBColorSpace;
     return texture;
   });
-  const wordTextures = items.map((item) => createWordTexture(item.keyword));
+  const wordTextures = items.map((item) => createWordTexture(item));
   const count = items.length * COPIES;
   const { geometry, size } = createPanelGeometry(count);
   const group = new Group();

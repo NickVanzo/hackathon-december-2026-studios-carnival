@@ -22,7 +22,13 @@ export function softLimits(level: Level, hard: HardLimits): SoftLimits {
 }
 
 /** Decides whether one trade passes the soft guardrails. */
-export function verdict(side: Side, amountIn: number, level: Level, hard: HardLimits): Verdict {
+export function verdict(
+  side: Side,
+  amountIn: number,
+  level: Level,
+  hard: HardLimits,
+  balances?: { HBAR: string; USDC: string } | null,
+): Verdict {
   const soft = softLimits(level, hard);
   const { tokenIn } = legs(side);
   const maxAllowed = Math.max(0, Math.min(soft[tokenIn].maxTrade, soft[tokenIn].remainingToday));
@@ -33,6 +39,10 @@ export function verdict(side: Side, amountIn: number, level: Level, hard: HardLi
   if (hard.paused) return deny('paused', 'the vault owner has paused trading', 0);
   if (!soft.allowedSides.includes(side)) {
     return deny('red_exit_only', `risk is RED: only exits (HBAR->USDC) are allowed, not ${side}`, 0);
+  }
+  const balance = balances ? Number(balances[tokenIn]) : Infinity;
+  if (amountIn > balance) {
+    return deny('insufficient_balance', `the vault holds only ${balance} ${tokenIn}`, Math.min(maxAllowed, balance));
   }
   if (amountIn > maxAllowed) {
     const why =

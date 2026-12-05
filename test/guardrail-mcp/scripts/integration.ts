@@ -8,7 +8,9 @@ import { readFile } from 'node:fs/promises';
 import { encodeFunctionData, formatUnits, parseAbi, parseEther, recoverTransactionAddress, type Hex } from 'viem';
 
 import { config } from '../src/config.ts';
-import { buildTransaction, mpcSigner, sendViaMpc, type AgentCredentials } from '../src/signer.ts';
+import { signTransaction } from 'mpc-server';
+
+import { buildTransaction, sendViaMpc, type AgentCredentials } from '../src/signer.ts';
 import { client } from '../src/trading/chain.ts';
 import { quote } from '../src/trading/pool.ts';
 
@@ -20,7 +22,6 @@ console.log(`agent ${creds.address}  signer ${config.signerUrl}`);
 // ---- Layer 1
 const t0 = Date.now();
 const tx = await buildTransaction(creds.address, { to: creds.address, value: 0n, gas: 21_000n });
-const signTransaction = await mpcSigner();
 const { serializedSignedTransaction } = await signTransaction({ baseUrl: config.signerUrl!, credentials: creds, transaction: tx });
 const recovered = await recoverTransactionAddress({ serializedTransaction: serializedSignedTransaction as any });
 const ok = recovered.toLowerCase() === creds.address.toLowerCase();

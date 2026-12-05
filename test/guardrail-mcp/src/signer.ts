@@ -1,15 +1,16 @@
 import { readFile } from 'node:fs/promises';
 
+import { signTransaction, submitDecision, type AgentCredentials, type DecisionJson } from 'mpc-server';
 import type { Address, Hex } from 'viem';
 
 import { config } from './config.ts';
 import { client } from './trading/chain.ts';
 
-export type AgentCredentials = { walletId: string; address: Address; apiKey: string; keyshare: string };
+export type { AgentCredentials };
 
 export type SendResult =
   | { mode: 'dry-run'; why: string; unsignedTx: { to: Address; data: Hex; value: '0' } }
-  | { mode: 'sent'; txHash: Hex; from: Address };
+  | { mode: 'sent'; txHash: Hex; from: Address; status: 'success' | 'reverted'; gasUsed: string };
 
 let credentials: Promise<AgentCredentials> | undefined;
 
@@ -39,7 +40,10 @@ export async function sendToVault(data: Hex): Promise<SendResult> {
     };
   }
   const { txHash, from } = await sendViaMpc({ to: vault, data });
-  return { mode: 'sent', txHash, from };
+  // Wait for the receipt: a reverted tx must never be reported (or audited) as a swap,
+  // and the next tx must not be built on a stale nonce.
+  const receipt = await client.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 });
+  return { mode: 'sent', txHash, from, status: receipt.status, gasUsed: receipt.gasUsed.toString() };
 }
 
 /**
@@ -50,38 +54,27 @@ export async function sendViaMpc(args: { to: Address; data?: Hex; value?: bigint
   if (!config.signerUrl || !config.credentialsPath) throw new Error('SIGNER_URL and AGENT_CREDENTIALS are required');
   const creds = await loadCredentials(config.credentialsPath);
   const transaction = await buildTransaction(creds.address, args);
-  const signTransaction = await mpcSigner();
   const { serializedSignedTransaction } = await signTransaction({ baseUrl: config.signerUrl, credentials: creds, transaction });
   const txHash = await client.sendRawTransaction({ serializedTransaction: serializedSignedTransaction });
   return { txHash, from: creds.address };
 }
 
-type SignFn = (params: {
-  baseUrl: string;
-  credentials: AgentCredentials;
-  transaction: Awaited<ReturnType<typeof buildTransaction>>;
-}) => Promise<{ serializedSignedTransaction: Hex }>;
-
-let signer: Promise<SignFn> | undefined;
-
 /**
- * Nick's agent-side client: `signTransaction` from the `mpc-server` package (feat/mpc-server).
- * Until that package is installed here (after the merge: "mpc-server": "file:../../mpc-server"),
- * falls back to src/mpc-client.ts, a temporary copy of the same protocol. Delete it after the merge.
+ * Publishes a decision to the wallet's HCS decision log through Nick's signer (`submitDecision`).
+ * Never throws: an audit-log failure must not hide the trade result. Skipped when the signer isn't configured.
  */
-export function mpcSigner(): Promise<SignFn> {
-  signer ??= (async () => {
-    const pkg = 'mpc-server';
-    try {
-      const mod = (await import(pkg)) as { signTransaction: SignFn };
-      console.error('guardrail: signing with mpc-server signTransaction (Nick)');
-      return mod.signTransaction;
-    } catch {
-      console.error('guardrail: mpc-server package not installed, using the temporary src/mpc-client.ts');
-      return (await import('./mpc-client.ts')).signTransaction as SignFn;
-    }
-  })();
-  return signer;
+export async function publishDecision(decision: DecisionJson): Promise<
+  { topicId: string; sequence: number; hashscan: string } | { skipped: string } | { error: string }
+> {
+  if (!config.signerUrl || !config.credentialsPath) return { skipped: 'signer not configured' };
+  try {
+    const credentials = await loadCredentials(config.credentialsPath);
+    const { topicId, sequence } = await submitDecision({ baseUrl: config.signerUrl, credentials, decision });
+    return { topicId, sequence, hashscan: `https://hashscan.io/testnet/topic/${topicId}` };
+  } catch (error) {
+    const e = error as { status?: number; code?: string; message: string };
+    return { error: e.code ? `${e.status} ${e.code}` : e.message };
+  }
 }
 
 /** Fills nonce, gas and fees from Hashio. Fees: Hedera's gas price + 10% headroom, no tip. */

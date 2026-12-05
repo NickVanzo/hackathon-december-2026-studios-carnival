@@ -14,8 +14,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '#src/app.ts';
 import type { Config } from '#src/config.ts';
 import { CHAIN_PATH, MAX_SESSIONS_PER_WALLET, SESSION_TTL_MS } from '#src/constants.ts';
+import {
+  shareFingerprint,
+  type EnsGate,
+  type EnsGateDecision,
+  type EnsGateInput,
+} from '#src/ens/gate.ts';
 import { fromWire, toWire, type WireMessage } from '#src/mpc/wire.ts';
 import { createWallet, type CreatedWallet } from '#src/test-support/create-wallet.ts';
+import { WalletStore } from '#src/wallets/store.ts';
 
 const { SignSession, Keyshare } = dkls;
 const DASHBOARD_ORIGIN = 'http://localhost:5173';
@@ -491,5 +498,79 @@ describe('signing routes', () => {
       },
       TEST_TIMEOUT_MS,
     );
+  });
+
+  describe('ENS gate', () => {
+    const ENS_NAME = 'abcd1234.mcp.alice.carnival.eth';
+    let decision: EnsGateDecision;
+    let seen: EnsGateInput[];
+
+    beforeEach(async () => {
+      decision = { allowed: true };
+      seen = [];
+      const ensGate: EnsGate = {
+        async check(input) {
+          seen.push(input);
+          return decision;
+        },
+      };
+      await app.close();
+      app = await buildApp(config, { now: () => now, logger: false, ensGate });
+    });
+
+    async function nameWallet(): Promise<void> {
+      await new WalletStore(config.dataDir, config.masterKey).setEnsName(wallet.walletId, ENS_NAME);
+    }
+
+    it(
+      'does not consult ENS for a wallet without a published name',
+      async () => {
+        const response = await runAgentSide(app, wallet);
+
+        expect(response.statusCode).toBe(200);
+        expect(seen).toEqual([]);
+      },
+      TEST_TIMEOUT_MS,
+    );
+
+    it(
+      'signs for a named wallet when the gate allows, passing the name, wallet, transaction and share',
+      async () => {
+        await nameWallet();
+
+        const response = await runAgentSide(app, wallet);
+
+        expect(response.statusCode).toBe(200);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]?.name).toBe(ENS_NAME);
+        expect(seen[0]?.wallet).toBe(wallet.address);
+        expect(seen[0]?.transaction.to).toBe(TX_JSON.to);
+        const record = await new WalletStore(config.dataDir, config.masterKey).get(wallet.walletId);
+        expect(shareFingerprint(seen[0]?.serverShare ?? new Uint8Array())).toBe(
+          record?.shareFingerprints?.server,
+        );
+      },
+      TEST_TIMEOUT_MS,
+    );
+
+    it.each([
+      ['ens_paused', 403],
+      ['ens_name_mismatch', 403],
+      ['ens_vault_mismatch', 403],
+      ['ens_share_mismatch', 403],
+      ['ens_unreadable', 503],
+    ] as const)('refuses to open a session on %s', async (code, status) => {
+      await nameWallet();
+      decision = { allowed: false, code };
+      const signing = agentSession(wallet.agentCredentials.keyshare);
+
+      const response = await createSession(app, wallet, {
+        transaction: TX_JSON,
+        agentMsg1: toWire(signing.createFirstMessage()),
+      });
+
+      expect(response.statusCode).toBe(status);
+      expect(response.json()).toEqual({ error: code, ensName: ENS_NAME });
+    });
   });
 });

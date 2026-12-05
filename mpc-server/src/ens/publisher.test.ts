@@ -3,7 +3,7 @@ import type { Address, Hex } from 'viem';
 import { packetToBytes } from 'viem/ens';
 import { describe, expect, it, vi } from 'vitest';
 
-import { resolverAbi } from '#src/ens/names.ts';
+import { MPC_SCHEME, resolverAbi } from '#src/ens/names.ts';
 import {
   createEnsPublisher,
   EnsPublishError,
@@ -29,6 +29,9 @@ const INPUT: PublishAgentInput = {
   extensions: 'news,trading',
   amberSizePct: 25,
   vault: VAULT,
+  paused: false,
+  publicKey: `0x02${'cd'.repeat(32)}`,
+  fingerprints: { server: 'sha256:aa', agent: 'sha256:bb', owner: 'sha256:cc' },
 };
 const AGENT_NAME = '3f2a9c1e.mcp.alice.carnival.eth';
 
@@ -117,8 +120,31 @@ describe('createEnsPublisher', () => {
       'guardrail.amber-size-pct': '25',
       'guardrail.vault': VAULT,
       'guardrail.signer': SIGNER_URL,
+      'guardrail.paused': 'false',
+      'mpc.pubkey': INPUT.publicKey,
+      'mpc.scheme': MPC_SCHEME,
+      'mpc.share.server': 'sha256:aa',
+      'mpc.share.agent': 'sha256:bb',
+      'mpc.share.owner': 'sha256:cc',
       'agent-context': expect.stringContaining(VAULT),
     });
+  });
+
+  it('leaves out the agent and owner fingerprints of a wallet created before they existed', async () => {
+    const ens = fakeEns();
+
+    await publisher(ens.chain).publishAgent({
+      ...INPUT,
+      paused: true,
+      fingerprints: { server: 'sha256:aa' },
+    });
+
+    const keys = decode(ens.sent[0])
+      .filter((call) => call.functionName === 'setText')
+      .map((call) => call.args[1]);
+    expect(keys).toContain('mpc.share.server');
+    expect(keys).not.toContain('mpc.share.agent');
+    expect(keys).not.toContain('mpc.share.owner');
   });
 
   it('does not rewrite a label the owner already holds', async () => {

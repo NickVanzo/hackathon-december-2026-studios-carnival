@@ -300,7 +300,7 @@ Errors:
 ### 8. `PUT /wallets/:id/ens`
 
 Publishes or updates the agent's ENS records, so the guardrail MCP can be installed with only
-`AGENT_NAME` and `AGENT_CREDENTIALS`. See [ENS names](#ens-names). The owner must sign a challenge
+`AGENT_NAME` and `AGENT_SHARES`. See [ENS names](#ens-names). The owner must sign a challenge
 issued with `"purpose": "update-ens"`, with EIP-191 `personal_sign`.
 
 Request:
@@ -378,7 +378,30 @@ first record creates the name. One update is one `multicall` transaction to the 
 | `guardrail.amber-size-pct` | `amberSizePct`                                                          |
 | `guardrail.vault`          | `vault`                                                                 |
 | `guardrail.signer`         | `SIGNER_PUBLIC_URL`                                                     |
+| `guardrail.paused`         | `true` or `false`, from the request's optional `paused` (default false) |
+| `mpc.pubkey`               | The wallet's 33-byte compressed group public key                        |
+| `mpc.scheme`               | How the key is split, and that the signer dealt the shares              |
+| `mpc.share.server`         | `sha256:<hex>` fingerprint of the server's key share                    |
+| `mpc.share.agent`          | Fingerprint of the agent's share (wallets created with fingerprints)    |
+| `mpc.share.owner`          | Fingerprint of the owner's recovery share (same wallets)                |
 | `agent-context`            | ENSIP-26 plain-text description of the agent and how to install its MCP |
+
+### ENS authorises every signature
+
+Once a wallet has a published name, `POST /wallets/:id/sign-sessions` reads the name on Sepolia
+before the server takes part in a signature. It answers `403` and signs nothing when:
+
+| Error                | Meaning                                                              |
+| -------------------- | -------------------------------------------------------------------- |
+| `ens_name_mismatch`  | The name no longer resolves to this wallet's address                 |
+| `ens_paused`         | `guardrail.paused` is `true`: the owner's kill switch                |
+| `ens_vault_mismatch` | The transaction's `to` is not the vault in `guardrail.vault`         |
+| `ens_share_mismatch` | The server's share is not the one `mpc.share.server` commits to      |
+
+It answers `503 ens_unreadable` when the records cannot be read: the gate fails closed. Reads are
+reused for 10 seconds, so a pause takes effect within seconds. Wallets without a name are not
+gated. The fingerprints are the signer's own statement about shares it dealt: they detect a wrong
+or swapped share file, they do not prove the key generation was honest.
 
 The writer account is an EIP-7702 delegated account, and nodes accept only one pending transaction
 from it. The server therefore runs ENS updates one at a time: each waits for the previous receipt.
@@ -453,7 +476,7 @@ TypeScript-aware loader. The package depends on a WASM library under a non-comme
 import { readFile } from 'node:fs/promises';
 import { DigestMismatchError, SigningError, signTransaction } from 'mpc-server';
 
-const credentials = JSON.parse(await readFile(process.env.AGENT_CREDENTIALS!, 'utf8'));
+const credentials = JSON.parse(await readFile(process.env.AGENT_SHARES!, 'utf8'));
 
 try {
   const { signature, serializedSignedTransaction } = await signTransaction({

@@ -139,6 +139,7 @@ export async function vaultStatus() {
   const [hard, balances, agent] = await Promise.all([hardLimits(), vaultBalances(), agentAddress()]);
   return {
     ensName: config.agentName ?? null,
+    ...(config.agentName ? { ensPaused: config.ensPaused } : {}),
     vault: config.vault ?? null,
     agent,
     signer: config.signerUrl ? 'configured' : 'not configured (dry-run)',

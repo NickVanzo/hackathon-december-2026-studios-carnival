@@ -16,8 +16,9 @@ import { getProvider } from "@/lib/ethereum";
 import type { McpOptions } from "@/lib/mcp-config";
 
 /**
- * The agent's ENS name: publishes the soft-guardrail settings, vault and signer as records of
- * `<code>.mcp.<label>.carnival.eth`, so the install command needs only AGENT_NAME.
+ * The agent's ENS name: publishes the soft-guardrail settings, vault, signer, MPC public key and
+ * pause flag as records of `<code>.mcp.<label>.carnival.eth`, so the install command needs only
+ * AGENT_NAME, and the signer checks the name before every signature.
  */
 export function EnsName({
   account,
@@ -54,7 +55,9 @@ export function EnsName({
     current !== null &&
     (current.label !== label || current.extensions !== extensions || current.amberSizePct !== amberSizePct);
 
-  async function save(): Promise<void> {
+  const paused = current?.paused === true;
+
+  async function save(pausedNext: boolean = paused): Promise<void> {
     const provider = getProvider();
     if (provider === undefined) {
       setError("MetaMask not found");
@@ -69,7 +72,7 @@ export function EnsName({
     try {
       const result = await saveAgentToEns(
         provider,
-        { owner: account, walletId, vault, label, extensions, amberSizePct },
+        { owner: account, walletId, vault, label, extensions, amberSizePct, paused: pausedNext },
         setProgress,
       );
       setSaved(loadSavedEns(vault));
@@ -96,6 +99,11 @@ export function EnsName({
         This agent&apos;s extensions, AMBER size, vault and signer are stored as records of its ENS
         name. Claude reads them from the name each time it starts, so you change a setting here, save,
         and restart Claude: no reinstall.
+      </p>
+      <p className="muted">
+        The name also authorises every trade. Before it co-signs, the signer reads the name on
+        Sepolia and refuses unless it still resolves to this agent, is not paused, and the
+        transaction goes to the vault the name declares.
       </p>
       {name === null ? (
         <p className="muted">
@@ -131,8 +139,24 @@ export function EnsName({
         <button type="button" disabled={busy || blocked !== null} onClick={() => void save()}>
           {busy ? "Saving…" : name === null ? "Save to ENS" : "Update ENS records"}
         </button>
+        {name !== null && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy || blocked !== null}
+            onClick={() => void save(!paused)}
+          >
+            {paused ? "Resume agent" : "Pause agent on ENS"}
+          </button>
+        )}
         {blocked !== null && <span className="muted">{blocked}</span>}
       </div>
+      {name !== null && paused && (
+        <p className="callout">
+          Paused on ENS: the signer refuses to co-sign for this agent until you resume it. It takes
+          effect within seconds of the Sepolia transaction, with no restart.
+        </p>
+      )}
       {progress !== null && <p className="muted">{progress}</p>}
       {justSaved && !changed && (
         <p className="notice">Saved to ENS. A running agent picks up the new records when Claude restarts.</p>

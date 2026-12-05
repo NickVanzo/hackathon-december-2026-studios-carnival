@@ -14,7 +14,14 @@ export type WalletRecord = {
   createdAt: string;
   /** The agent's ENS name, once its records have been published. */
   ensName?: string;
+  /**
+   * Fingerprints of the key shares, taken at creation, the only time the signer holds all three.
+   * Absent on wallets created before fingerprints existed.
+   */
+  shareFingerprints?: ShareFingerprints;
 };
+
+export type ShareFingerprints = { server: string; agent: string; owner: string };
 
 /** Thrown when no wallet exists for the requested id. */
 export class WalletNotFoundError extends Error {

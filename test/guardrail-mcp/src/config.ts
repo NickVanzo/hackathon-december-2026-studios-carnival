@@ -35,7 +35,10 @@ export const config = {
   chainId: 296,
   vault: (env.VAULT || undefined) as Address | undefined,
   signerUrl: env.SIGNER_URL || undefined,
-  credentialsPath: env.AGENT_CREDENTIALS || undefined,
+  /** Path of the agent shares file. AGENT_CREDENTIALS is the old name, still accepted. */
+  credentialsPath: env.AGENT_SHARES || env.AGENT_CREDENTIALS || undefined,
+  /** True when the agent's ENS name was paused at start-up; the co-signer enforces it on every signature. */
+  ensPaused: env.GUARDRAIL_ENS_PAUSED === 'true',
   /** ENS name the configuration was loaded from (see ens.ts), if any. */
   agentName: env.AGENT_NAME?.trim() || undefined,
   demoScenario: env.DEMO_SCENARIO || undefined,

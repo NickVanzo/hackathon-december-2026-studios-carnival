@@ -1,6 +1,6 @@
 // Dev stand-in for the website's "Create" step: runs Nick's wallet ceremony against SIGNER_URL with a
-// throwaway owner key and writes agent-credentials.json (mode 600).
-// Usage: SIGNER_URL=http://localhost:3917 pnpm create-wallet [out=./agent-credentials.json]
+// throwaway owner key and writes agent-shares.json (mode 600).
+// Usage: SIGNER_URL=http://localhost:3917 pnpm create-wallet [out=./agent-shares.json]
 import { generateKeyPairSync } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
@@ -9,7 +9,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 const base = process.env.SIGNER_URL;
 if (!base) throw new Error('SIGNER_URL is required');
-const out = process.argv[2] ?? 'agent-credentials.json';
+const out = process.argv[2] ?? 'agent-shares.json';
 
 const post = async (path: string, body: object) => {
   const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

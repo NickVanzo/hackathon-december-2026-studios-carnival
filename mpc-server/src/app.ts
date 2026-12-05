@@ -16,6 +16,7 @@ import {
   createViemEnsChain,
   type EnsPublisher,
 } from '#src/ens/publisher.ts';
+import { createEnsGate, createViemRecordReader, type EnsGate } from '#src/ens/gate.ts';
 import { getErrorMessage } from '#src/errors.ts';
 import { createHederaPublisher, type DecisionPublisher } from '#src/logging/publisher.ts';
 import { RateLimiter } from '#src/logging/rate-limit.ts';
@@ -28,6 +29,7 @@ export type BuildAppOptions = {
   logger?: boolean;
   publisher?: DecisionPublisher;
   ens?: EnsPublisher | null;
+  ensGate?: EnsGate | null;
 };
 
 /**
@@ -67,7 +69,13 @@ export async function buildApp(
   app.addHook('onClose', async () => {
     await runner.close();
   });
-  await app.register(signRoutes, { store, sessions: new SignSessionStore(now), runner });
+  const ensGate =
+    options.ensGate === undefined
+      ? config.ens === null
+        ? null
+        : createEnsGate(createViemRecordReader(config.ens), now)
+      : options.ensGate;
+  await app.register(signRoutes, { store, sessions: new SignSessionStore(now), runner, ensGate });
   const publisher = options.publisher ?? createPublisher(config);
   app.addHook('onClose', async () => {
     await publisher?.close();

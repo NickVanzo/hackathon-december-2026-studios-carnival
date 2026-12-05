@@ -11,7 +11,7 @@ interface Props {
   readonly vault: string;
   readonly walletId: string | undefined;
   readonly options: McpOptions;
-  /** The agent's ENS name, or null. With a name, the command carries only AGENT_NAME and the credentials. */
+  /** The agent's ENS name, or null. With a name, the command carries only AGENT_NAME and the shares file. */
   readonly agentName: string | null;
 }
 
@@ -40,12 +40,12 @@ function InstallBlock({
   if (walletId === undefined) {
     return (
       <p className="muted">
-        This vault&apos;s agent wallet isn&apos;t on this signer, so there are no credentials to
+        This vault&apos;s agent wallet isn&apos;t on this signer, so there is no shares file to
         connect.
       </p>
     );
   }
-  const credentialsFile = `agent-credentials-${walletId}.json`;
+  const credentialsFile = `agent-shares-${walletId}.json`;
   const command = installCommand(vault, getServerUrl(), credentialsFile, options, agentName);
   return (
     <>

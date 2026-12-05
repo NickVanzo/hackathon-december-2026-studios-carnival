@@ -3,6 +3,7 @@ import { getAddress, isAddressEqual } from 'viem';
 import { z } from 'zod';
 
 import type { ChallengeStore } from '#src/auth/challenges.ts';
+import { shareFingerprint } from '#src/ens/gate.ts';
 import { EXTENSION_VALUES, parseLabel } from '#src/ens/names.ts';
 import { EnsPublishError, type EnsPublisher } from '#src/ens/publisher.ts';
 import { getErrorMessage } from '#src/errors.ts';
@@ -33,6 +34,8 @@ const ensBody = z.strictObject({
   extensions: z.enum(EXTENSION_VALUES),
   amberSizePct: z.number().min(0).max(100),
   vault: addressSchema,
+  /** The owner's kill switch: while true, the co-signer refuses to sign for this agent. */
+  paused: z.boolean().optional(),
 });
 
 /**
@@ -90,6 +93,11 @@ async function publish(deps: EnsRouteDeps, request: EnsRequest): Promise<Outcome
       extensions,
       amberSizePct,
       vault: getAddress(vault),
+      paused: parsed.data.paused ?? false,
+      publicKey: wallet.publicKey,
+      fingerprints: wallet.shareFingerprints ?? {
+        server: shareFingerprint(await deps.store.loadServerShare(wallet.id)),
+      },
     });
     await deps.store.setEnsName(wallet.id, result.name);
     return { status: 200, body: { name: result.name, txHash: result.txHash } };

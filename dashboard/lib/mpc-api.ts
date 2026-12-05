@@ -93,6 +93,8 @@ export interface PublishEnsRequest {
   readonly extensions: string;
   readonly amberSizePct: number;
   readonly vault: string;
+  /** The owner's kill switch: while true, the co-signer refuses to sign for this agent. */
+  readonly paused: boolean;
 }
 
 export interface PublishedEns {

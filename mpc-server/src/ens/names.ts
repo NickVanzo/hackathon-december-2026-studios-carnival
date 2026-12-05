@@ -14,6 +14,16 @@ export const ENS_TEXT_KEYS = {
   amberSizePct: 'guardrail.amber-size-pct',
   vault: 'guardrail.vault',
   signer: 'guardrail.signer',
+  /** `true` while the owner has paused the agent; the co-signer then refuses to sign. */
+  paused: 'guardrail.paused',
+  /** The wallet's 33-byte compressed group public key; its address is the name's address record. */
+  mpcPubkey: 'mpc.pubkey',
+  /** How the wallet's key is split. */
+  mpcScheme: 'mpc.scheme',
+  /** Fingerprints of the three key shares (`sha256:<hex>`), committing to them without revealing them. */
+  shareServer: 'mpc.share.server',
+  shareAgent: 'mpc.share.agent',
+  shareOwner: 'mpc.share.owner',
   /** ENSIP-26: a plain-text description of the agent for other agents and people. */
   agentContext: 'agent-context',
 } as const;
@@ -24,6 +34,10 @@ export type ExtensionsValue = (typeof EXTENSION_VALUES)[number];
 
 /** The MCP package that installs the agent's guardrail server. */
 export const MCP_PACKAGE = 'hedera-guardrail-mcp';
+
+/** The `mpc.scheme` record. The signer deals the shares, so it says so. */
+export const MPC_SCHEME =
+  'dkls23; threshold 2 of 3; parties: server, agent, owner; shares dealt by the signer';
 
 /** Coin type of the ETH address record (SLIP-44). */
 const ETH_COIN_TYPE = 60n;
@@ -101,7 +115,7 @@ export function agentContext(input: AgentContextInput): string {
     `${input.name} is an AI trading agent (address ${input.wallet}).`,
     `It swaps HBAR and USDC on Hedera testnet (chain 296) only through the guarded vault ${input.vault}, whose owner sets hard limits the agent cannot exceed and can pause it or withdraw at any time.`,
     soft,
-    `Its signer is a 2-party MPC wallet. Install its guardrail MCP in Claude Code with: claude mcp add guardrail -e AGENT_NAME=${input.name} -e AGENT_CREDENTIALS=<path to the agent credentials file> -- npx -y ${MCP_PACKAGE}`,
+    `It signs with a 2-of-3 MPC wallet whose co-signer signs only while this name resolves to the agent, is not paused, and the transaction goes to that vault. Install its guardrail MCP in Claude Code with: claude mcp add guardrail -e AGENT_NAME=${input.name} -e AGENT_SHARES=<path to the agent shares file> -- npx -y ${MCP_PACKAGE}`,
   ].join(' ');
 }
 

@@ -91,7 +91,7 @@ offers it as a download:
 { "walletId": "…uuid…", "address": "0x…", "apiKey": "mpck_…", "keyshare": "<base64>" }
 ```
 
-Suggested environment: `AGENT_CREDENTIALS=/path/to/agent-credentials.json` (file mode 600),
+Suggested environment: `AGENT_SHARES=/path/to/agent-shares.json` (file mode 600),
 replacing `AGENT_SHARD`. Load it with `JSON.parse(await readFile(path, 'utf8'))` and pass it
 unchanged as `credentials`. `credentials.address` is the agent's EVM address. Use it as the `agent`
 argument to `VaultFactory.create` and as the address that receives the ~5 HBAR gas top-up.
@@ -100,7 +100,7 @@ Updated install command:
 
 ```
 claude mcp add guardrail \
-  -e AGENT_CREDENTIALS=$HOME/.guardrail/agent-credentials.json \
+  -e AGENT_SHARES=$HOME/.guardrail/agent-shares.json \
   -e VAULT=0x... -e SIGNER_URL=https://... \
   -- npx -y @studios-carnival/guardrail-mcp
 ```
@@ -115,7 +115,7 @@ HTTP request itself.
 import { readFile } from 'node:fs/promises';
 import { SigningError, submitDecision } from 'mpc-server';
 
-const credentials = JSON.parse(await readFile(process.env.AGENT_CREDENTIALS!, 'utf8'));
+const credentials = JSON.parse(await readFile(process.env.AGENT_SHARES!, 'utf8'));
 
 try {
   const { topicId, sequence } = await submitDecision({

@@ -1,5 +1,5 @@
 // Layer 3: the MCP tools against a real GuardedVault on testnet.
-// Usage: VAULT=0x... SIGNER_URL=... AGENT_CREDENTIALS=... pnpm vault-e2e
+// Usage: VAULT=0x... SIGNER_URL=... AGENT_SHARES=... pnpm vault-e2e
 import { readFile } from 'node:fs/promises';
 
 import { decodeErrorResult, decodeEventLog, parseUnits, type Abi, type Address, type Hex } from 'viem';

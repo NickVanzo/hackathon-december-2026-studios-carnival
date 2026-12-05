@@ -4,13 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { FastifyInstance } from 'fastify';
+import { decodeFunctionData } from 'viem';
 import type { Address, Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount, type LocalAccount } from 'viem/accounts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '#src/app.ts';
 import type { Config } from '#src/config.ts';
-import { agentCode } from '#src/ens/names.ts';
+import { shareFingerprint } from '#src/ens/gate.ts';
+import { agentCode, MPC_SCHEME, resolverAbi } from '#src/ens/names.ts';
 import { createEnsPublisher, type EnsChain, type VaultReader } from '#src/ens/publisher.ts';
 import { createWallet, type CreatedWallet } from '#src/test-support/create-wallet.ts';
 
@@ -22,13 +24,14 @@ const TX_HASH: Hex = `0x${'cd'.repeat(32)}`;
 
 /** ENS whose address records live in a map; `sends` counts multicall transactions. */
 function fakeEns(records: Record<string, Address>) {
-  const state = { sends: 0 };
+  const state = { sends: 0, calls: [] as Hex[] };
   const chain: EnsChain = {
     async resolveAddress(name) {
       return records[name] ?? null;
     },
-    async sendMulticall() {
+    async sendMulticall(_parent, calls) {
       state.sends += 1;
+      state.calls = calls;
       return TX_HASH;
     },
     async waitForReceipt() {
@@ -140,6 +143,40 @@ describe('PUT /wallets/:id/ens', () => {
         },
       ],
     });
+  });
+
+  function sentTexts(): Record<string, string> {
+    const texts: Record<string, string> = {};
+    for (const data of ens.state.calls) {
+      const call = decodeFunctionData({ abi: resolverAbi, data });
+      if (call.functionName === 'setText') {
+        texts[call.args[1]] = call.args[2];
+      }
+    }
+    return texts;
+  }
+
+  it('publishes the MPC records: public key, scheme and the three share fingerprints', async () => {
+    await putEns();
+
+    const texts = sentTexts();
+    const keyshare = Buffer.from(wallet.agentCredentials.keyshare, 'base64');
+    expect(texts['mpc.pubkey']).toMatch(/^0x0[23][0-9a-f]{64}$/);
+    expect(texts['mpc.scheme']).toBe(MPC_SCHEME);
+    expect(texts['mpc.share.agent']).toBe(shareFingerprint(keyshare));
+    expect(texts['mpc.share.server']).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(texts['mpc.share.owner']).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(
+      new Set([texts['mpc.share.agent'], texts['mpc.share.server'], texts['mpc.share.owner']]).size,
+    ).toBe(3);
+  });
+
+  it('publishes guardrail.paused, false unless the owner pauses the agent', async () => {
+    await putEns();
+    expect(sentTexts()['guardrail.paused']).toBe('false');
+
+    await putEns({ paused: true });
+    expect(sentTexts()['guardrail.paused']).toBe('true');
   });
 
   it('answers 503 ens_not_configured and writes nothing when ENS is off', async () => {

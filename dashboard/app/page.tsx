@@ -1,23 +1,18 @@
 "use client";
 
+import { Hero } from "@/components/hero";
 import { WalletPanel } from "@/components/wallet-panel";
 import { useAccount } from "@/lib/use-account";
 
 export default function Page() {
   const { account, providerMissing, error, connect } = useAccount();
+  if (account === null) {
+    return <Hero providerMissing={providerMissing} error={error} onConnect={() => void connect()} />;
+  }
   return (
     <main>
-      {account === null ? (
-        <section>
-          <button type="button" disabled={providerMissing} onClick={() => void connect()}>
-            Connect MetaMask
-          </button>
-          {providerMissing && <p>MetaMask not found</p>}
-        </section>
-      ) : (
-        <WalletPanel key={account} account={account} />
-      )}
-      {error !== null && <p>{error}</p>}
+      <WalletPanel key={account} account={account} />
+      {error !== null && <p className="error">{error}</p>}
     </main>
   );
 }

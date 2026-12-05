@@ -85,21 +85,26 @@ export function EnsName({
 
   const blocked =
     label === null
-      ? "Set your ENS label above first."
+      ? "Fix the custom ENS label above first."
       : amberSizePct === null
         ? "Size allowed at AMBER must be a number from 0 to 100."
         : null;
 
   return (
     <div className="ens">
+      <p className="muted">
+        This agent&apos;s extensions, AMBER size, vault and signer are stored as records of its ENS
+        name. Claude reads them from the name each time it starts, so you change a setting here, save,
+        and restart Claude: no reinstall.
+      </p>
       {name === null ? (
         <p className="muted">
-          No ENS name yet. Saving creates{" "}
+          No name yet. Saving creates{" "}
           <code>
-            {"<code>"}.mcp.{label ?? "<label>"}.{getEnsParent()}
-          </code>{" "}
-          on Sepolia with this agent&apos;s extensions, AMBER size, vault and signer, so Claude needs only the name to set
-          itself up.
+            {"<agent>"}.mcp.{label ?? "<label>"}.{getEnsParent()}
+          </code>
+          : the first part identifies this agent, <code>{label ?? "<label>"}</code> identifies you.
+          You sign one message; the signer pays the Sepolia fee.
         </p>
       ) : (
         <p>

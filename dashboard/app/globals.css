@@ -355,4 +355,9 @@ meter { width: 70px; vertical-align: middle; accent-color: #30aa9e; }
 code { font-size: 13px; overflow-wrap: anywhere; }
 .field small { font-size: 12px; }
 input[aria-invalid="true"] { border-color: var(--red); }
-.ens-label { max-width: 420px; margin: 0 0 18px; }
+.ens-label { max-width: 520px; margin: 0 0 18px; font-size: 13px; }
+.ens-label summary { cursor: pointer; }
+.ens-label .field { margin-top: 8px; max-width: 320px; }
+.ens-label p, .ens-label ul { margin: 8px 0 0; }
+.ens-label ul { padding-left: 18px; }
+.ens p { margin: 0 0 8px; }

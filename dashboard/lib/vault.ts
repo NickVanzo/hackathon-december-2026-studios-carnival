@@ -34,6 +34,8 @@ const SELECTOR = {
   withdraw: "0x69328dec", // withdraw(address,uint256,address)
   balanceOf: "0x70a08231", // balanceOf(address)
 } as const;
+/** The contract accepts any value, and at 100% its slippage floor is zero, so the dashboard stops at 10%. */
+const MAX_SLIPPAGE_BPS = 1_000n;
 const GUARDED_SWAP_TOPIC = "0xe8633a1bdad8fcbc166a36749a248ff085dd26ea409b1c33e0f2447e11aaee66";
 const MIRROR_NODE = "https://testnet.mirrornode.hedera.com";
 const OWNER_TX_GAS = 150_000n;
@@ -82,8 +84,8 @@ export async function createVault(
   gasTopUpHbar: string,
 ): Promise<{ vault: string; txHash: string }> {
   const slippageBps = BigInt(Math.round(Number(limits.maxSlippagePercent) * 100));
-  if (slippageBps <= 0n || slippageBps > 10_000n) {
-    throw new Error("max slippage must be between 0 and 100%");
+  if (slippageBps <= 0n || slippageBps > MAX_SLIPPAGE_BPS) {
+    throw new Error("max slippage must be above 0 and at most 10%");
   }
   const data =
     SELECTOR.create +
@@ -240,8 +242,8 @@ export function setTokenLimits(
 
 export function setMaxSlippage(provider: EthereumProvider, owner: string, vault: string, percent: string): Promise<string> {
   const bps = toUnits(percent, 2);
-  if (bps === 0n || bps > 10_000n) {
-    throw new Error("max slippage must be between 0 and 100%");
+  if (bps === 0n || bps > MAX_SLIPPAGE_BPS) {
+    throw new Error("max slippage must be above 0 and at most 10%");
   }
   return ownerTx(provider, owner, vault, SELECTOR.setMaxSlippageBps + uintWord(bps));
 }

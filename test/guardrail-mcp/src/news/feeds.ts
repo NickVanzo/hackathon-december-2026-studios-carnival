@@ -31,9 +31,25 @@ async function fetchFeed(feed: (typeof config.feeds)[number]): Promise<Headline[
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`${feed.name}: HTTP ${response.status}`);
-  const doc = parser.parse(await response.text());
-  const raw: RssItem | RssItem[] | undefined = doc?.rss?.channel?.item;
+  return parseFeed(feed, await response.text());
+}
+
+/**
+ * Parses one RSS document. Throws when the body is not RSS (a bot-check or error page served with
+ * HTTP 200), or when it has items but none can be read, so that feed counts as failed, not as quiet.
+ */
+export function parseFeed(feed: { name: string; scope: Headline['scope'] }, body: string): Headline[] {
+  const doc = parser.parse(body);
+  const channel = doc?.rss?.channel;
+  if (channel === undefined || channel === null || typeof channel !== 'object') throw new Error(`${feed.name}: not an RSS feed`);
+  const raw: RssItem | RssItem[] | undefined = channel.item;
   const items = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+  const headlines = parseItems(feed, items);
+  if (items.length > 0 && headlines.length === 0) throw new Error(`${feed.name}: no readable items`);
+  return headlines;
+}
+
+function parseItems(feed: { name: string; scope: Headline['scope'] }, items: RssItem[]): Headline[] {
   return items.flatMap((item) => {
     const title = text(item.title);
     const publishedAt = new Date(text(item.pubDate));

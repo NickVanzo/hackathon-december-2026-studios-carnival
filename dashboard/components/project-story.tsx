@@ -33,7 +33,7 @@ const CHAPTERS: readonly Chapter[] = [
   {
     eyebrow: "Record",
     title: "Every decision, on record.",
-    body: "Each trade, and each trade the guardrails blocked, is published with its reason to Hedera Consensus Service, where anyone can read it and nobody can edit it.",
+    body: "Each trade the agent makes through the guardrails, and each one they block, is published with its reason to Hedera Consensus Service, where anyone can read it and nobody can edit it.",
   },
 ];
 

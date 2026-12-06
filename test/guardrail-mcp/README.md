@@ -11,10 +11,10 @@ Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that ca
 ```
 
 - **Extensions are separate MCP servers.**
-  - The core starts them as child processes and calls their tools **directly**, so signals never pass through the LLM and a headline can't inject instructions.
-  - Extensions are **read-only**: no keys, no signing.
+  - The core starts them as child processes and calls their tools **directly**. The level is set by fixed keyword and threshold rules, so a headline can't change the policy. Reasons carry keyword names and counts, never headline text; only `get_news` returns headlines, marked as untrusted.
+  - Extensions are **read-only**: no keys, no signing. They are started with a minimal environment and do not see the shares file path or the signer URL.
   - Swap or add one with `NEWS_MCP_COMMAND` / `TRADING_MCP_COMMAND`. The contract is in `src/extensions/protocol.ts`.
-  - If an extension is down, its signal fails closed to AMBER.
+  - If an extension is down, or answers with something that is not a valid signal, its signal fails closed to AMBER.
 - **Soft guardrails (the core).** The extension signals set a risk level, and the level scales the limits:
   - **GREEN** = 100% of the hard limits.
   - **AMBER** = 25% of the hard limits.
@@ -23,7 +23,7 @@ Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that ca
 
 ## Install (no clone needed)
 
-Needs Node 20+ and Claude Code. The website (create wallet → create vault → deposit) shows this command filled in:
+Needs Node 20+ and Claude Code. The [dashboard](https://carnival.xseedevelopment.com) (create wallet → create vault → deposit) shows this command filled in:
 
 ```bash
 claude mcp add guardrail \
@@ -64,7 +64,8 @@ pnpm install
 pnpm smoke                       # calls every tool against live data
 DEMO_SCENARIO=hack pnpm demo     # one buy and one sell under a demo scenario
 pnpm typecheck
-pnpm build                       # bundles dist/ (Nick's mpc-server client is bundled in)
+pnpm test                        # unit tests for the fail-closed rules, no network
+pnpm build                       # bundles dist/ (the mpc-server client is bundled in)
 claude mcp add guardrail -- npx tsx "$PWD/src/cli.ts"   # from source
 ```
 
@@ -91,14 +92,14 @@ All free, no keys.
 | Volatility | DexScreener: SaucerSwap **mainnet** WHBAR/USDC, `priceChange.h1` |
 | Liquidity, quotes | **Testnet** pair `0.0.2661044` `getReserves`, router `0.0.19264` `getAmountsOut`, through Hashio |
 
-Fetched results are cached for 2 minutes. If a source fails, the server fails closed to AMBER: all news feeds down, DexScreener down, or no 1h price change available.
+Fetched results are cached for 2 minutes. If a source fails, the server fails closed to AMBER: all news feeds down, DexScreener down, or no 1h price change available. A feed that answers HTTP 200 with a page that is not RSS counts as down.
 
 ## Environment
 
 | Var | Default | Purpose |
 |---|---|---|
 | `VAULT` | unset | `GuardedVault` address. Unset means the hard limits come from `HARD_*` and swaps run as dry-run |
-| `SIGNER_URL` | unset | Nick's MPC signer (`feat/mpc-server`). Unset means dry-run |
+| `SIGNER_URL` | unset | The co-signer server ([`mpc-server`](../../mpc-server)). Unset means dry-run |
 | `AGENT_SHARES` | unset | Path to the agent shares file (`agent-shares-<id>.json`), downloaded from the website. `AGENT_CREDENTIALS` is the old name and still works |
 | `AGENT_NAME` | unset | The agent's ENS name. When set, its records supply `VAULT`, `SIGNER_URL`, `EXTENSIONS` and `AMBER_SIZE_PCT` |
 | `ENS_RPC` | `https://ethereum-sepolia-rpc.publicnode.com` | Sepolia RPC used to read the name |
@@ -107,13 +108,13 @@ Fetched results are cached for 2 minutes. If a source fails, the server fails cl
 | `HEDERA_RPC` | `https://testnet.hashio.io/api` | |
 | `GUARDRAIL_LOG` | `~/.guardrail/decisions.jsonl` | Local JSONL log of every decision, dry-runs included (HCS gets real swaps and blocks) |
 | `HARD_MAX_TRADE_HBAR` / `HARD_DAILY_CAP_HBAR` / `HARD_MAX_TRADE_USDC` / `HARD_DAILY_CAP_USDC` | 500 / 2000 / 1000 / 4000 | Dev hard limits when no `VAULT` is set |
-| `AMBER_SIZE_PCT` | 25 | Share of the hard limits allowed per trade and per day while risk is AMBER |
+| `AMBER_SIZE_PCT` | 25 | Share of the hard limits allowed per trade and per day while risk is AMBER. 0 to 100; anything else refuses to start |
 | `VOL_AMBER_PCT`, `VOL_RED_PCT`, `IMPACT_AMBER_PCT`, `IMPACT_RED_PCT`, `NEWS_WINDOW_HOURS`, `MARKET_SEVERE_FOR_AMBER` | 3, 8, 1, 3, 6, 3 | Thresholds |
 
 ## Integration test (MCP ↔ MPC signer ↔ Hedera)
 
 ```bash
-# 1. Run Nick's signer (feat/mpc-server) locally. Keep the same MPC_MASTER_KEY, or existing wallets become unusable
+# 1. Run the co-signer (mpc-server) locally. Keep the same MPC_MASTER_KEY, or existing wallets become unusable
 cd mpc-server && MPC_MASTER_KEY=<64 hex> PORT=3917 DASHBOARD_ORIGIN=http://localhost:5173 pnpm start
 # 2. Create a wallet (what the website's Create button does)
 SIGNER_URL=http://localhost:3917 pnpm create-wallet ./agent-shares.json
@@ -130,14 +131,17 @@ Layer 2 swaps straight from the agent wallet, as a **test only**; product trades
 ## Status
 
 - Done: data sources, risk engine, soft limits, the 5 tools, demo scenarios, MCP stdio.
-- **Signing and audit log: Nick's `mpc-server` package.** `signTransaction` and `submitDecision` come from `mpc-server/` in this repo (`"mpc-server": "file:../../mpc-server"`).
-- **HCS decision log: verified 2026-12-05.** Topic [`0.0.11748265`](https://hashscan.io/testnet/topic/0.0.11748265): seq 1 is a `blocked` 15 HBAR at AMBER, seq 2 is a `swap` of 5 HBAR at AMBER, [tx](https://hashscan.io/testnet/transaction/0x318ca027b17d483cf23fd8f42f5b617846e6c7ed909b7d81df4a0526129d5047). Run it with `pnpm hcs-check`.
+- **Signing and audit log: the `mpc-server` package.** `signTransaction` and `submitDecision` come from `mpc-server/` in this repo (`"mpc-server": "file:../../mpc-server"`).
+- **Live decision log:** topic [`0.0.11749002`](https://hashscan.io/testnet/topic/0.0.11749002), used by the deployed signer. The entries below are from the first test topic.
+- **HCS decision log: verified 2026-12-05.** Test topic [`0.0.11748265`](https://hashscan.io/testnet/topic/0.0.11748265): seq 1 is a `blocked` 15 HBAR at AMBER, seq 2 is a `swap` of 5 HBAR at AMBER, [tx](https://hashscan.io/testnet/transaction/0x318ca027b17d483cf23fd8f42f5b617846e6c7ed909b7d81df4a0526129d5047). Run it with `pnpm hcs-check`.
 - **Swap outcomes: verified 2026-12-05** with `pnpm vault-paths`. `swap` waits for the receipt before reporting:
   - `BLOCKED` (soft rule or `insufficient_balance`): HCS seq 6.
+  - `FAILED` (signing or broadcast failed, nothing sent): audited as `blocked` with the error.
+  - `PENDING` (sent, no receipt after 60 s): audited with the tx hash and marked unconfirmed.
   - `EXECUTED`: [tx](https://hashscan.io/testnet/transaction/0xa9b2a549187a8ff6fc024575248c9fe00dc701faf78e1ec4e5b936e8fb1b705a), HCS seq 7.
   - `REVERTED on-chain by the vault`: [tx](https://hashscan.io/testnet/transaction/0x6db1008a6a60e41fdcf1cc2efe578a94be984f04ecb53f4019ac81af424c6d21). It is audited as `blocked` with the tx hash and the reason `hard: reverted on-chain by the GuardedVault` (HCS seq 8).
-- **Known wrong entries on test topic `0.0.11748265`.** Sequences 3 and 4 were logged as `swap`, but those txs reverted. That bug was fixed in this change, and HCS messages can't be edited. Create a fresh topic for the demo video.
-- **Vault: deployed and tested.** The contracts are in [`../guardrail-vault`](../guardrail-vault) (`GuardedVault` + `VaultFactory`); addresses are in `deployment.testnet.json`.
+- **Known wrong entries on test topic `0.0.11748265`.** Sequences 3 and 4 were logged as `swap`, but those txs reverted. That bug is fixed, and HCS messages can't be edited, so the live deployment uses a fresh topic.
+- **Vault: deployed and tested.** The contracts are in [`../guardrail-vault`](../guardrail-vault) (`GuardedVault` + `VaultFactory`); the live addresses are in the [root README](../../README.md#live-deployment); `deployment.testnet.json` records the first test vault, which the scripts use.
 
 ## Layer 3: MCP → MPC → GuardedVault → SaucerSwap
 
@@ -149,7 +153,7 @@ VAULT=0x... SIGNER_URL=... AGENT_SHARES=... pnpm vault-e2e    # SKIP_SWAP=1 chec
 ```
 
 Passed on 2026-12-05 with vault `0x869Ad6296F8c1612a9fc9F157435E920Fc479829`:
-- **MCP `swap` 2 HBAR at GREEN.** Signed with Nick's `signTransaction` and executed through the vault: [tx](https://hashscan.io/testnet/transaction/0xfd04c0bf3eb9926813c1bfdfe7955607bb5d99099afae740dc86c73f3bb8d9fb). It emitted `GuardedSwap(HBAR→USDC, 2 HBAR → 4.9247 USDC, riskLevel 0)` and used 183k gas. `spentToday` went up on-chain.
+- **MCP `swap` 2 HBAR at GREEN.** Signed with the signer client's `signTransaction` and executed through the vault: [tx](https://hashscan.io/testnet/transaction/0xfd04c0bf3eb9926813c1bfdfe7955607bb5d99099afae740dc86c73f3bb8d9fb). It emitted `GuardedSwap(HBAR→USDC, 2 HBAR → 4.9247 USDC, riskLevel 0)` and used 183k gas. `spentToday` went up on-chain.
 - **Hard rules, with the MCP bypassed.** Each reverts with the exact custom error:
   - `OverMaxTrade(25 HBAR > 20)`
   - `SlippageTooLoose(minOut 1 < floor)`
@@ -157,4 +161,4 @@ Passed on 2026-12-05 with vault `0x869Ad6296F8c1612a9fc9F157435E920Fc479829`:
 
 ## Licence
 
-Apache-2.0. MPC signing uses `@silencelaboratories/dkls-wasm-ll-node`, installed from npm under its own non-commercial licence; see `mpc-server/NOTICE-SILENCE-LABORATORIES.md` in the repo.
+Apache-2.0. MPC signing uses `@silencelaboratories/dkls-wasm-ll-node`, installed from npm under its own non-commercial licence; see the `NOTICE` file in this package and `mpc-server/NOTICE-SILENCE-LABORATORIES.md` in the repo.

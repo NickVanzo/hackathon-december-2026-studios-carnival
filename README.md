@@ -38,7 +38,7 @@ Recorded runs on the example vault, each with its HCS message:
 | 6 | Agent retried with 5 HBAR at AMBER. **Executed.** The AMBER level came from an injected demo headline (`DEMO_SCENARIO=bad_news`, marked `"demo": true`). | [`0x4ed5…5eca`](https://hashscan.io/testnet/transaction/0x4ed527211ce75c9aa916c33a45d6a68ee8c85370bc310442b396f04e66e55eca) |
 | 7 | 1 HBAR at AMBER on **live data** (HBAR moved 4.86% in one hour). **Executed.** | [`0xa950…78be`](https://hashscan.io/testnet/transaction/0xa950872e1d152f095ee9c4eb09a27ae416fbfa66632a9819c9b0e2375d0578be) |
 
-Hard rules with the MCP bypassed, on an earlier test vault: [`OverMaxTrade` revert](https://hashscan.io/testnet/transaction/0x6db1008a6a60e41fdcf1cc2efe578a94be984f04ecb53f4019ac81af424c6d21).
+A hard rule stopping a transaction on-chain, on an earlier test vault: [`SlippageTooLoose` revert](https://hashscan.io/testnet/transaction/0x6db1008a6a60e41fdcf1cc2efe578a94be984f04ecb53f4019ac81af424c6d21).
 
 ## Architecture
 
@@ -98,9 +98,9 @@ Claude decides **what** to trade and **when**. The guardrails decide **how much 
 4. If the trade is blocked, the tool returns the rule, the reason and the largest size allowed. Claude reads that and can downsize the trade itself. HCS messages 5 and 6 above show this: 8 HBAR blocked, 5 HBAR executed.
 5. If the trade is allowed, the MCP builds `vault.swap(...)`, co-signs it with the signer server, sends it and waits for the receipt.
 6. The vault checks the hard limits again on-chain. A trade that passes the MCP but breaks a hard limit reverts.
-7. The decision is published to the HCS topic: level, reasons, action (`swap` or `blocked`), side, amount and transaction hash.
+7. The decision is published to the HCS topic: level, reasons, action (`swap` or `blocked`), side, amount and transaction hash. A trade that was allowed but could not be signed or sent is published too, with the error.
 
-A source that fails makes its signal AMBER, not GREEN: all news feeds down, DexScreener down, or an extension that does not answer.
+A source that fails makes its signal AMBER, not GREEN: all news feeds down, DexScreener down, or an extension that does not answer or answers with something that is not a valid signal.
 
 The thresholds can be changed per agent, in the environment or in the agent's ENS records. The full list is in the [MCP README](test/guardrail-mcp/README.md#environment).
 
@@ -136,7 +136,7 @@ Needs Node 20 or later and Claude Code.
 claude mcp add guardrail -e DEMO_SCENARIO=bad_news -- npx -y hedera-guardrail-mcp
 ```
 
-Then ask Claude: *"Check the risk, then swap 600 HBAR to USDC."* With no vault configured the MCP runs as a dry-run: it uses development limits (500 HBAR per trade), reads live market data, and returns the unsigned transaction instead of sending it. `DEMO_SCENARIO=bad_news` injects one severe Hedera headline, so the level is AMBER and the trade is cut to 25%.
+Then ask Claude: *"Check the risk, then swap 600 HBAR to USDC."* With no vault configured the MCP runs as a dry-run: it uses development limits (500 HBAR per trade), reads live market data, and returns the unsigned transaction instead of sending it. `DEMO_SCENARIO=bad_news` injects one severe Hedera headline, so the level is AMBER: the 600 HBAR swap is blocked, and the answer says to retry with 125 HBAR or less (25% of 500).
 
 Other scenarios: `hack` (news RED), `vol_spike` (market AMBER), `crash` (market RED). Leave `DEMO_SCENARIO` unset for live signals only.
 
@@ -172,6 +172,7 @@ NEXT_PUBLIC_MPC_SERVER_URL=http://localhost:3000 pnpm dev
 
 # Guardrail MCP from source
 cd test/guardrail-mcp && pnpm install
+pnpm test                                                # unit tests for the fail-closed rules
 pnpm smoke                                               # calls every tool against live data
 claude mcp add guardrail -- npx tsx "$PWD/src/cli.ts"
 
@@ -179,7 +180,7 @@ claude mcp add guardrail -- npx tsx "$PWD/src/cli.ts"
 cd test/guardrail-vault && forge build
 ```
 
-The HCS log and the ENS records are optional on a local signer. The variables that turn them on are in the [signer README](mpc-server/README.md#setup). Tests: `pnpm test` in `mpc-server`.
+The HCS log and the ENS records are optional on a local signer. The variables that turn them on are in the [signer README](mpc-server/README.md#setup). Tests: `pnpm test` in `mpc-server` and in `test/guardrail-mcp`.
 
 ## Security model and known limits
 
@@ -191,10 +192,11 @@ What each layer guarantees, and what it does not.
 - **Key generation is a trusted setup.** The signer runs the key generation for all three shares, so it sees every share once at creation. It keeps its own share, returns the agent's share once, and stores the owner's share encrypted to a key only the owner can derive. Signing today is agent + server. Recovery with the owner's share has no user interface yet.
 - **The threshold wallet holds only gas.** The traded funds sit in the vault, which the owner controls from MetaMask.
 - **The HCS log is self-reported.** It records every decision the guardrail MCP makes. A transaction sent without the MCP writes no HCS message. The vault's `GuardedSwap` event is the record that cannot be skipped.
-- **Headlines are data, but Claude can read them.** The level is set by keyword rules, so a headline cannot change the policy. Headline titles do appear in the reasons the tools return, so treat them as untrusted text.
+- **Headlines are data.** The level is set by keyword rules, so a headline cannot change the policy. The reasons the tools return carry keyword names and counts, never headline text. Only `get_news` returns headlines, and it marks them as untrusted.
+- **Extensions get no secrets.** They are started with a minimal environment, and an answer that is not a valid signal counts as AMBER.
 - **Mainnet signals, testnet trades.** Volatility comes from the mainnet pool; trades and price impact use the testnet pool.
 - **The daily cap uses fixed UTC days**, so up to twice the cap can trade across midnight.
-- **Not audited.** The contracts have no Foundry unit tests yet; the hard rules were checked with scripted transactions on testnet. Contract source is not yet verified on HashScan.
+- **Not audited.** The contracts have no Foundry unit tests yet; the hard rules were checked with scripted transactions on testnet. The factory and the example vault have verified source on Sourcify, which HashScan shows.
 
 ## Hedera and ENS, and how we used them
 
@@ -215,7 +217,7 @@ What each layer guarantees, and what it does not.
 ## Built during the event, and how AI was used
 
 - **Everything in this repository was written during the event.** The first commit is from 2026-12-05.
-- **Reused, not ours:** the DKLs23 implementation (`@silencelaboratories/dkls-wasm-ll-node`), viem, the MCP TypeScript SDK, Fastify, Next.js, the Hedera SDK, the deployed SaucerSwap V1 contracts and the ENS contracts on Sepolia.
+- **Reused, not ours:** the DKLs23 implementation (`@silencelaboratories/dkls-wasm-ll-node`), viem, the MCP TypeScript SDK, Fastify, Next.js, the Hiero (Hedera) SDK, the deployed SaucerSwap V1 contracts and the ENS contracts on Sepolia.
 - **AI tools:** we used Claude Code throughout, for code, tests, reviews and documentation. 51 of the 96 commits carry a `Co-Authored-By: Claude` trailer.
 - **Planning artefacts:** the specs and plans we gave to the agent are in [`docs/superpowers`](docs/superpowers), with the product spec in [`docs/guardrail-mcp-spec.md`](docs/guardrail-mcp-spec.md).
 - **Human decisions:** the product idea, the two-layer design, the choice of Hedera, SaucerSwap, DKLs23 and ENS, the limits and thresholds, and every deployment and on-chain transaction.
@@ -224,8 +226,7 @@ What each layer guarantees, and what it does not.
 
 - Recovery and share refresh with the owner's share.
 - Signer-side policy for wallets without an ENS name.
-- Validation of extension output, and a log entry on every signer error.
-- Foundry tests, verified contract source, replaceable agent address.
+- Foundry tests and a replaceable agent address.
 - Human approval for trades above a threshold.
 
 ## Licences

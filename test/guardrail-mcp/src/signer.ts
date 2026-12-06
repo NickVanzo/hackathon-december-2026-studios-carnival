@@ -10,7 +10,9 @@ export type { AgentCredentials };
 
 export type SendResult =
   | { mode: 'dry-run'; why: string; unsignedTx: { to: Address; data: Hex; value: '0' } }
-  | { mode: 'sent'; txHash: Hex; from: Address; status: 'success' | 'reverted'; gasUsed: string };
+  | { mode: 'sent'; txHash: Hex; from: Address; status: 'success' | 'reverted'; gasUsed: string }
+  /** Broadcast, but no receipt within the timeout: the trade may or may not have executed. */
+  | { mode: 'pending'; txHash: Hex; from: Address };
 
 let credentials: Promise<AgentCredentials> | undefined;
 
@@ -27,7 +29,7 @@ export async function agentAddress(): Promise<Address | null> {
 /**
  * Signs `vault.<data>` with the 2-of-3 MPC wallet (agent shard local, server shard at SIGNER_URL)
  * and broadcasts it. Falls back to dry-run when the signer or vault isn't configured.
- * Interface: docs/mpc-signer-integration.md on feat/mpc-server.
+ * Interface: docs/mpc-signer-integration.md.
  */
 export async function sendToVault(data: Hex): Promise<SendResult> {
   const vault = config.vault;
@@ -42,7 +44,9 @@ export async function sendToVault(data: Hex): Promise<SendResult> {
   const { txHash, from } = await sendViaMpc({ to: vault, data });
   // Wait for the receipt: a reverted tx must never be reported (or audited) as a swap,
   // and the next tx must not be built on a stale nonce.
-  const receipt = await client.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 });
+  // Once the tx is broadcast it must be reported with its hash, whatever happens to the receipt.
+  const receipt = await client.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 }).catch(() => null);
+  if (receipt === null) return { mode: 'pending', txHash, from };
   return { mode: 'sent', txHash, from, status: receipt.status, gasUsed: receipt.gasUsed.toString() };
 }
 
@@ -60,21 +64,27 @@ export async function sendViaMpc(args: { to: Address; data?: Hex; value?: bigint
 }
 
 /**
- * Publishes a decision to the wallet's HCS decision log through Nick's signer (`submitDecision`).
- * Never throws: an audit-log failure must not hide the trade result. Skipped when the signer isn't configured.
+ * Publishes a decision to the wallet's HCS decision log through the co-signer (`submitDecision`).
+ * Never throws: an audit-log failure must not hide the trade result. Tries twice. Skipped when the signer isn't configured.
  */
 export async function publishDecision(decision: DecisionJson): Promise<
   { topicId: string; sequence: number; hashscan: string } | { skipped: string } | { error: string }
 > {
   if (!config.signerUrl || !config.credentialsPath) return { skipped: 'signer not configured' };
-  try {
-    const credentials = await loadCredentials(config.credentialsPath);
-    const { topicId, sequence } = await submitDecision({ baseUrl: config.signerUrl, credentials, decision });
-    return { topicId, sequence, hashscan: `https://hashscan.io/testnet/topic/${topicId}` };
-  } catch (error) {
-    const e = error as { status?: number; code?: string; message: string };
-    return { error: e.code ? `${e.status} ${e.code}` : e.message };
+  let failure = 'unknown';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const credentials = await loadCredentials(config.credentialsPath);
+      const { topicId, sequence } = await submitDecision({ baseUrl: config.signerUrl, credentials, decision });
+      return { topicId, sequence, hashscan: `https://hashscan.io/testnet/topic/${topicId}` };
+    } catch (error) {
+      const e = error as { status?: number; code?: string; message: string };
+      failure = e.code ? `${e.status} ${e.code}` : e.message;
+      // A rejected decision (4xx) will be rejected again; only a transport or server failure is retried.
+      if (e.status !== undefined && e.status >= 400 && e.status < 500) break;
+    }
   }
+  return { error: failure };
 }
 
 /** Fills nonce, gas and fees from Hashio. Fees: Hedera's gas price + 10% headroom, no tip. */

@@ -69,6 +69,11 @@ Other scripts:
 All bodies are JSON. Errors have the form `{ "error": "<code>" }`. The server never returns library
 error text, key material or session bytes. Requests larger than 512 KiB get `413 payload_too_large`.
 
+### 0. `GET /health`
+
+Liveness probe. Unauthenticated. Response `200`: `{ "status": "ok" }`. It reports nothing about
+wallets or configuration.
+
 ### 1. `POST /auth/challenge`
 
 Issues a single-use challenge for the owner to sign. A challenge expires after 5 minutes.

@@ -4,6 +4,16 @@ Agreed on 2026-12-05 for the ETHGlobal Agentic Markets hackathon.
 Revised on 2026-12-05 to match Nick's MPC signer (`feat/mpc-server`, `docs/mpc-signer-integration.md`).
 Submission deadline: **Sun Dec 6, 2026, 17:00 UTC.**
 
+> **Status at submission (2026-12-06).** This is the design spec we worked from, kept as a planning artefact. Some details changed while building:
+>
+> - The code lives in `test/guardrail-mcp` and `test/guardrail-vault`, not `packages/`.
+> - The npm package is `hedera-guardrail-mcp`, not `@studios-carnival/guardrail-mcp`.
+> - MPC signing is implemented and live; the "not implemented yet" note in section 7 is historical.
+> - The demo script in section 10 predates the dashboard's current flow and the vault's limits.
+> - ENS agent names were added after this spec.
+>
+> The [root README](../README.md) describes what was built and lists the live deployment.
+
 Related issues: #2 (MPC signer), #3 (agent runtime, deferred), #5 (news and trading MCP), #6 (first MVP).
 
 ## 1. What we are building

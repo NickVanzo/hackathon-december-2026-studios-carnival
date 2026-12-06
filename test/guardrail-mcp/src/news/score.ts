@@ -55,6 +55,17 @@ function score(h: Headline): ScoredHeadline {
   };
 }
 
+/**
+ * One reason line for a group of headlines. It carries only our own keyword names and a count, never
+ * the headline text: reasons are returned to the agent by get_risk, quote and swap, and are written
+ * to the audit log, so they must not carry text an outsider wrote.
+ */
+function summary(kind: string, group: ScoredHeadline[]): string {
+  const keywords = [...new Set(group.flatMap((h) => h.keywords))].join(', ');
+  const demo = group.some((h) => h.source === 'DEMO') ? ' [DEMO]' : '';
+  return `${group.length} ${kind} Hedera headline${group.length === 1 ? '' : 's'} (keywords: ${keywords})${demo}`;
+}
+
 /** Scores the last N hours of headlines into a news risk level. Deterministic: no LLM involved. */
 export async function newsSignal(): Promise<NewsSignal> {
   const { headlines, failedFeeds } = await fetchHeadlines();
@@ -71,10 +82,10 @@ export async function newsSignal(): Promise<NewsSignal> {
   const reasons: string[] = [];
   if (hederaCritical.length > 0) {
     level = 'RED';
-    reasons.push(...hederaCritical.map((h) => `critical Hedera headline: "${h.title}" (${h.source})`));
+    reasons.push(summary('critical', hederaCritical));
   } else if (hederaSevere.length > 0) {
     level = 'AMBER';
-    reasons.push(...hederaSevere.map((h) => `severe Hedera headline: "${h.title}" (${h.source})`));
+    reasons.push(summary('severe', hederaSevere));
   } else if (marketSevere.length >= marketSevereForAmber) {
     level = 'AMBER';
     reasons.push(`${marketSevere.length} severe market-wide headlines in ${newsWindowHours}h (threshold ${marketSevereForAmber})`);
@@ -84,7 +95,7 @@ export async function newsSignal(): Promise<NewsSignal> {
     reasons.push('all news feeds unavailable');
   }
   if (reasons.length === 0) reasons.push(`no severe Hedera headlines and ${marketSevere.length} severe market headlines in ${newsWindowHours}h`);
-  if (failedFeeds.length > 0) reasons.push(`feeds unavailable: ${failedFeeds.join(', ')}`);
+  if (failedFeeds.length > 0) reasons.push(`${failedFeeds.length} of ${config.feeds.length} feeds unavailable`);
 
   return { level, reasons, windowHours: newsWindowHours, headlines: scored, failedFeeds, demo: demo.length > 0 };
 }

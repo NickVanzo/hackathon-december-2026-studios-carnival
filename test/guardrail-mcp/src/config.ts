@@ -30,6 +30,13 @@ function num(name: string, fallback: number): number {
   return value;
 }
 
+/** AMBER_SIZE_PCT is a share of the hard limits, so it can only tighten them: 0 to 100. */
+function percent(name: string, fallback: number): number {
+  const value = num(name, fallback);
+  if (value < 0 || value > 100) throw new Error(`${name} must be between 0 and 100`);
+  return value;
+}
+
 export const config = {
   rpcUrl: env.HEDERA_RPC ?? 'https://testnet.hashio.io/api',
   chainId: 296,
@@ -78,7 +85,7 @@ export const config = {
   },
 
   /** Share of the hard limits the soft layer allows at each level. AMBER_SIZE_PCT sets how strict AMBER is. */
-  multipliers: { GREEN: 1, AMBER: num('AMBER_SIZE_PCT', 25) / 100, RED: 1 } satisfies Record<Level, number>,
+  multipliers: { GREEN: 1, AMBER: percent('AMBER_SIZE_PCT', 25) / 100, RED: 1 } satisfies Record<Level, number>,
 
   /**
    * Hard limits used only when no VAULT is configured (dry-run development).
@@ -97,7 +104,14 @@ export function legs(side: Side): { tokenIn: TokenKey; tokenOut: TokenKey } {
   return side === 'HBAR->USDC' ? { tokenIn: 'HBAR', tokenOut: 'USDC' } : { tokenIn: 'USDC', tokenOut: 'HBAR' };
 }
 
-/** The most restrictive of several levels. */
+export function isLevel(value: unknown): value is Level {
+  return (LEVELS as readonly unknown[]).includes(value);
+}
+
+/** The most restrictive of several levels. A value that is not a level counts as AMBER, never as GREEN. */
 export function worstOf(...levels: Level[]): Level {
-  return levels.reduce<Level>((worst, l) => (LEVELS.indexOf(l) > LEVELS.indexOf(worst) ? l : worst), 'GREEN');
+  return levels.reduce<Level>((worst, l) => {
+    const level = isLevel(l) ? l : 'AMBER';
+    return LEVELS.indexOf(level) > LEVELS.indexOf(worst) ? level : worst;
+  }, 'GREEN');
 }

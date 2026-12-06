@@ -63,6 +63,8 @@ export async function buildApp(
   });
   const challenges = new ChallengeStore(now);
   const store = new WalletStore(config.dataDir, config.masterKey);
+  // Liveness probe: no state, no secrets, no configuration details.
+  app.get('/health', () => ({ status: 'ok' }));
   await app.register(authRoutes, { challenges });
   await app.register(walletRoutes, { store, challenges, now });
   const runner = new DklsRunner();

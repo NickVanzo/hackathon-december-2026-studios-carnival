@@ -1,15 +1,15 @@
 /**
  * The core's MCP clients for its extensions. The core starts each extension as a child process
  * (or any command set in NEWS_MCP_COMMAND / TRADING_MCP_COMMAND) and calls its tools directly,
- * machine to machine: signals never pass through the LLM, so a headline can't inject instructions.
- * If an extension is down or returns garbage, the core fails closed (AMBER).
+ * machine to machine: the level is computed by fixed rules, so a headline can't change the policy.
+ * If an extension is down or returns something that is not a valid signal, the core fails closed (AMBER).
  */
 import { fileURLToPath } from 'node:url';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
-import type { ExtensionName, Side } from '../config.ts';
+import { isLevel, type ExtensionName, type Side } from '../config.ts';
 import type { NewsSignal } from '../news/score.ts';
 import type { VolatilitySignal } from '../trading/market.ts';
 import type { Quote } from '../trading/pool.ts';
@@ -34,6 +34,42 @@ function commandFor(name: ExtensionName): { command: string; args: string[] } {
   return { command: process.execPath, args: [fileURLToPath(new URL('./cli.js', import.meta.url)), name] };
 }
 
+/**
+ * What an extension process may see. Extensions are read-only and get no secrets: not the shares
+ * file path, not the signer URL, nothing else from the agent's environment.
+ */
+const EXTENSION_ENV = [
+  'DEMO_SCENARIO', 'HEDERA_RPC', 'CACHE_TTL_MS',
+  'NEWS_WINDOW_HOURS', 'MARKET_SEVERE_FOR_AMBER', 'VOL_AMBER_PCT', 'VOL_RED_PCT', 'IMPACT_AMBER_PCT', 'IMPACT_RED_PCT',
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS',
+];
+
+export function extensionEnv(source: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const env = getDefaultEnvironment();
+  for (const key of EXTENSION_ENV) {
+    const value = source[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
+
+/** Throws unless `value` has the fields every signal must have: a known level, text reasons and a demo flag. */
+export function assertSignal(name: string, value: unknown): void {
+  const v = value as { level?: unknown; reasons?: unknown; demo?: unknown } | null;
+  const ok =
+    typeof v === 'object' && v !== null && isLevel(v.level) &&
+    Array.isArray(v.reasons) && v.reasons.every((r) => typeof r === 'string') && typeof v.demo === 'boolean';
+  if (!ok) throw new Error(`${name} returned an invalid signal`);
+}
+
+/** Throws unless `value` is a usable quote: a known impact level and raw amounts that are whole numbers. */
+export function assertQuote(value: unknown): void {
+  const v = value as { impactLevel?: unknown; impactReason?: unknown; amountInRaw?: unknown; amountOutRaw?: unknown } | null;
+  const whole = (x: unknown) => typeof x === 'string' && /^\d+$/.test(x);
+  const ok = typeof v === 'object' && v !== null && isLevel(v.impactLevel) && typeof v.impactReason === 'string' && whole(v.amountInRaw) && whole(v.amountOutRaw);
+  if (!ok) throw new Error('trading extension returned an invalid quote');
+}
+
 const clients = new Map<ExtensionName, Promise<Client>>();
 
 function connect(name: ExtensionName): Promise<Client> {
@@ -41,10 +77,8 @@ function connect(name: ExtensionName): Promise<Client> {
   if (!client) {
     client = (async () => {
       const { command, args } = commandFor(name);
-      // Pass the full environment: extensions need DEMO_SCENARIO, thresholds, HEDERA_RPC...
-      const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined));
-      const transport = new StdioClientTransport({ command, args, env, stderr: 'inherit' });
-      const c = new Client({ name: 'guardrail-core', version: '0.1.3' });
+      const transport = new StdioClientTransport({ command, args, env: extensionEnv(), stderr: 'inherit' });
+      const c = new Client({ name: 'guardrail-core', version: '0.1.4' });
       await c.connect(transport);
       transport.onclose = () => clients.delete(name);
       return c;
@@ -71,19 +105,25 @@ function unavailable(name: ExtensionName, error: unknown) {
 
 export async function newsSignal(): Promise<NewsSignal> {
   try {
-    return await call<NewsSignal>('news', 'news_signal');
+    const signal = await call<NewsSignal>('news', 'news_signal');
+    assertSignal('news extension', signal);
+    return signal;
   } catch (error) {
     return { ...unavailable('news', error), windowHours: 0, headlines: [], failedFeeds: ['news extension'] };
   }
 }
 
-export function getNews(scope?: 'hedera' | 'market'): Promise<NewsSignal & { count: number }> {
-  return call('news', 'get_news', scope ? { scope } : {});
+export async function getNews(scope?: 'hedera' | 'market'): Promise<NewsSignal & { count: number }> {
+  const news = await call<NewsSignal & { count: number }>('news', 'get_news', scope ? { scope } : {});
+  assertSignal('news extension', news);
+  return news;
 }
 
 export async function marketSignal(): Promise<VolatilitySignal> {
   try {
-    return await call<VolatilitySignal>('trading', 'market_signal');
+    const signal = await call<VolatilitySignal>('trading', 'market_signal');
+    assertSignal('trading extension', signal);
+    return signal;
   } catch (error) {
     return {
       ...unavailable('trading', error),
@@ -102,6 +142,7 @@ export async function quote(side: Side, amountIn: string): Promise<Quote> {
     'quote',
     { side, amountIn },
   );
+  assertQuote(q);
   return { ...q, amountInRaw: BigInt(q.amountInRaw), amountOutRaw: BigInt(q.amountOutRaw) };
 }
 

@@ -63,7 +63,8 @@ steps:
       - --port=8080
       - --memory=512Mi
       - --cpu=1
-      - --min-instances=0
+      # One warm instance, so the first visitor (a judge) never waits for a cold start.
+      - --min-instances=1
       - --max-instances=2
       - --concurrency=80
 

@@ -1,6 +1,6 @@
 {
   "name": "hedera-guardrail-mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Soft guardrails for AI agents trading on Hedera: a core MCP plus pluggable News and Trading extension MCPs, over an on-chain GuardedVault with hard limits and a 2-of-3 MPC wallet.",
   "license": "Apache-2.0",
   "repository": {
@@ -24,7 +24,9 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=20"
@@ -33,6 +35,7 @@
     "start": "tsx src/index.ts",
     "smoke": "tsx scripts/smoke.ts",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts",
     "demo": "tsx scripts/demo.ts",
     "create-wallet": "tsx scripts/create-wallet.ts",
     "integration": "tsx scripts/integration.ts",

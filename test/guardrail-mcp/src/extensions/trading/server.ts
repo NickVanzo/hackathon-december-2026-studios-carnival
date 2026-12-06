@@ -8,7 +8,7 @@ import { volatilitySignal } from '../../trading/market.ts';
 import { quote } from '../../trading/pool.ts';
 import { serve } from '../protocol.ts';
 
-const server = new McpServer({ name: 'guardrail-trading', version: '0.1.2' });
+const server = new McpServer({ name: 'guardrail-trading', version: '0.1.3' });
 
 server.registerTool(
   'market_signal',

@@ -39,6 +39,7 @@ export const AGENT_RECORDS = [
   { key: "guardrail.paused", about: "The owner's kill switch. The co-signer refuses to sign while this is true." },
   { key: "guardrail.extensions", about: "The soft guardrails the agent runs before each trade (news, trading, both or none)." },
   { key: "guardrail.amber-size-pct", about: "The share of the hard limits the agent may use while a soft guardrail is at AMBER." },
+  { key: "guardrail.thresholds", about: "Soft-guardrail thresholds that differ from the defaults, as JSON. Empty braces mean all defaults." },
   { key: "mpc.pubkey", about: "The wallet's group public key (compressed secp256k1). Its address is the name's address; two of the three key shares must take part in every signature." },
   { key: "mpc.scheme", about: "The MPC signing scheme behind the wallet." },
   { key: "mpc.share.server", about: "Fingerprint of the key share held by the co-signer." },

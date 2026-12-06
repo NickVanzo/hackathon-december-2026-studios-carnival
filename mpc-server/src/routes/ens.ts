@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import type { ChallengeStore } from '#src/auth/challenges.ts';
 import { shareFingerprint } from '#src/ens/gate.ts';
-import { EXTENSION_VALUES, parseLabel } from '#src/ens/names.ts';
+import { EXTENSION_VALUES, parseLabel, THRESHOLD_KEYS } from '#src/ens/names.ts';
 import { EnsPublishError, type EnsPublisher } from '#src/ens/publisher.ts';
 import { getErrorMessage } from '#src/errors.ts';
 import { addressSchema } from '#src/routes/auth.ts';
@@ -26,6 +26,13 @@ type Outcome = { status: number; body: unknown };
 
 const MAX_LABEL_INPUT = 64;
 
+const MAX_THRESHOLD = 10_000;
+const thresholdsSchema = z.strictObject(
+  Object.fromEntries(
+    THRESHOLD_KEYS.map((key) => [key, z.number().min(0).max(MAX_THRESHOLD).optional()]),
+  ) as Record<(typeof THRESHOLD_KEYS)[number], z.ZodOptional<z.ZodNumber>>,
+);
+
 const ensBody = z.strictObject({
   ownerAddress: addressSchema,
   challenge: z.string().max(1024),
@@ -34,6 +41,8 @@ const ensBody = z.strictObject({
   extensions: z.enum(EXTENSION_VALUES),
   amberSizePct: z.number().min(0).max(100),
   vault: addressSchema,
+  /** Soft-guardrail thresholds; a missing key means the MCP's default. */
+  thresholds: thresholdsSchema.optional(),
   /** The owner's kill switch: while true, the co-signer refuses to sign for this agent. */
   paused: z.boolean().optional(),
 });
@@ -93,6 +102,7 @@ async function publish(deps: EnsRouteDeps, request: EnsRequest): Promise<Outcome
       extensions,
       amberSizePct,
       vault: getAddress(vault),
+      thresholds: definedThresholds(parsed.data.thresholds ?? {}),
       paused: parsed.data.paused ?? false,
       publicKey: wallet.publicKey,
       fingerprints: wallet.shareFingerprints ?? {
@@ -108,6 +118,12 @@ async function publish(deps: EnsRouteDeps, request: EnsRequest): Promise<Outcome
     }
     throw error;
   }
+}
+
+function definedThresholds(raw: Record<string, number | undefined>): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, number] => entry[1] !== undefined),
+  );
 }
 
 function logCause(log: FastifyBaseLogger, error: EnsPublishError): void {

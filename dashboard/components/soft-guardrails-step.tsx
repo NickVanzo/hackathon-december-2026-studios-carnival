@@ -124,7 +124,6 @@ export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
       ) : (
         <p className="callout">Signals off: hard limits only.</p>
       )}
-
     </div>
   );
 }

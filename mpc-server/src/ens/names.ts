@@ -14,6 +14,8 @@ export const ENS_TEXT_KEYS = {
   amberSizePct: 'guardrail.amber-size-pct',
   vault: 'guardrail.vault',
   signer: 'guardrail.signer',
+  /** JSON object of the soft-guardrail thresholds, keyed as in `THRESHOLD_KEYS`. */
+  thresholds: 'guardrail.thresholds',
   /** `true` while the owner has paused the agent; the co-signer then refuses to sign. */
   paused: 'guardrail.paused',
   /** The wallet's 33-byte compressed group public key; its address is the name's address record. */
@@ -31,6 +33,29 @@ export const ENS_TEXT_KEYS = {
 /** The `guardrail.extensions` values the MCP understands. */
 export const EXTENSION_VALUES = ['news', 'trading', 'news,trading', 'none'] as const;
 export type ExtensionsValue = (typeof EXTENSION_VALUES)[number];
+
+/** The soft-guardrail thresholds the MCP understands in `guardrail.thresholds`. */
+export const THRESHOLD_KEYS = [
+  'newsWindowHours',
+  'marketSevereForAmber',
+  'volAmberPct',
+  'volRedPct',
+  'impactAmberPct',
+  'impactRedPct',
+] as const;
+export type Thresholds = Partial<Record<(typeof THRESHOLD_KEYS)[number], number>>;
+
+/** The `guardrail.thresholds` value: compact JSON with the keys in `THRESHOLD_KEYS` order. */
+export function thresholdsRecord(thresholds: Thresholds): string {
+  const ordered: Record<string, number> = {};
+  for (const key of THRESHOLD_KEYS) {
+    const value = thresholds[key];
+    if (value !== undefined) {
+      ordered[key] = value;
+    }
+  }
+  return JSON.stringify(ordered);
+}
 
 /** The MCP package that installs the agent's guardrail server. */
 export const MCP_PACKAGE = 'hedera-guardrail-mcp';

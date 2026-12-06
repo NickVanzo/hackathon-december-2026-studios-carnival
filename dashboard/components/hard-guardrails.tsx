@@ -48,10 +48,7 @@ export function HardGuardrails({ account, vault, state, busy, run }: Props) {
   return (
     <section>
       <h4>On-chain guardrails</h4>
-      <p className="muted section-note">
-        Limits the vault contract enforces on Hedera. The agent cannot exceed them whatever it is told, and only you can
-        change them.
-      </p>
+      <p className="muted section-note">Enforced by the vault contract. Only you can change them.</p>
       <div className="mini-grid">
         {SYMBOLS.map((symbol) => (
           <LimitCard

@@ -98,23 +98,15 @@ export function EnsName({
   return (
     <div className="ens">
       <p className="muted">
-        This agent&apos;s extensions, AMBER size, vault and signer are stored as records of its ENS
-        name. Claude reads them from the name each time it starts, so you change a setting here, save,
-        and restart Claude: no reinstall.
-      </p>
-      <p className="muted">
-        The name also authorises every trade. Before it co-signs, the signer reads the name on
-        Sepolia and refuses unless it still resolves to this agent, is not paused, and the
-        transaction goes to the vault the name declares.
+        Settings live on the agent&apos;s ENS name. The co-signer checks it before every trade.
       </p>
       {name === null ? (
         <p className="muted">
-          No name yet. Saving creates{" "}
+          Saving creates{" "}
           <code>
             {"<agent>"}.mcp.{label ?? "<label>"}.{getEnsParent()}
           </code>
-          : the first part identifies this agent, <code>{label ?? "<label>"}</code> identifies you.
-          You sign one message; the signer pays the Sepolia fee.
+          . One signature, no fee.
         </p>
       ) : (
         <p>
@@ -135,10 +127,7 @@ export function EnsName({
         </p>
       )}
       {changed && (
-        <p className="callout">
-          The settings above changed since the last save. Save to ENS, then restart Claude: the agent reads its records at
-          startup.
-        </p>
+        <p className="callout">Unsaved changes. Save, then restart Claude.</p>
       )}
       <div className="row">
         <button type="button" disabled={busy || blocked !== null} onClick={() => void save()}>
@@ -157,14 +146,11 @@ export function EnsName({
         {blocked !== null && <span className="muted">{blocked}</span>}
       </div>
       {name !== null && paused && (
-        <p className="callout">
-          Paused on ENS: the signer refuses to co-sign for this agent until you resume it. It takes
-          effect within seconds of the Sepolia transaction, with no restart.
-        </p>
+        <p className="callout">Paused: the co-signer won&apos;t sign.</p>
       )}
       {progress !== null && <p className="muted">{progress}</p>}
       {justSaved && !changed && (
-        <p className="notice">Saved to ENS. A running agent picks up the new records when Claude restarts.</p>
+        <p className="notice">Saved. Restart Claude to apply.</p>
       )}
       {error !== null && <p className="error">{error}</p>}
     </div>

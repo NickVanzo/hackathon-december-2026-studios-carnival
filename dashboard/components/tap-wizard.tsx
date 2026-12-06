@@ -59,28 +59,25 @@ function softSummary(soft: McpOptions): string {
 function Review({ draft }: { readonly draft: TapDraft }) {
   const { limits } = draft;
   const rows: readonly [string, string, string][] = [
-    ["Agent", draft.agent, "The MPC wallet allowed to trade from this vault. It can swap, never withdraw"],
-    ["HBAR per trade", `${limits.maxTradeHbar} HBAR`, "The most HBAR one swap may spend"],
-    ["HBAR daily cap", `${limits.dailyCapHbar} HBAR`, "The most HBAR the agent may spend in a day, across all swaps"],
-    ["USDC per trade", `${limits.maxTradeUsdc} USDC`, "The most USDC one swap may spend"],
-    ["USDC daily cap", `${limits.dailyCapUsdc} USDC`, "The most USDC the agent may spend in a day"],
-    ["Max slippage", `${limits.maxSlippagePercent}%`, "A swap reverts if the price moves more than this against you"],
-    ["Gas for the agent", `${draft.gasTopUp} HBAR`, "Sent to the agent's wallet now, to pay transaction fees"],
-    ["Soft guardrails", softSummary(draft.soft), "Checked by the agent before each trade. Not part of the contract, so you can change them without a transaction"],
+    ["Agent", draft.agent, "Can swap, never withdraw"],
+    ["HBAR per trade", `${limits.maxTradeHbar} HBAR`, ""],
+    ["HBAR daily cap", `${limits.dailyCapHbar} HBAR`, ""],
+    ["USDC per trade", `${limits.maxTradeUsdc} USDC`, ""],
+    ["USDC daily cap", `${limits.dailyCapUsdc} USDC`, ""],
+    ["Max slippage", `${limits.maxSlippagePercent}%`, ""],
+    ["Gas for the agent", `${draft.gasTopUp} HBAR`, "Sent now, for fees"],
+    ["Soft guardrails", softSummary(draft.soft), "Change anytime, no transaction"],
   ];
   return (
     <>
-      <p className="muted">
-        These limits are written into the vault contract when you confirm. The contract enforces them on every swap,
-        and you can change them or withdraw at any time.
-      </p>
+      <p className="muted">Written into the vault when you confirm.</p>
     <dl className={styles["summary"]}>
       {rows.map(([term, value, about]) => (
         <Fragment key={term}>
           <dt>{term}</dt>
           <dd>
             {value}
-            <small>{about}</small>
+            {about !== "" && <small>{about}</small>}
           </dd>
         </Fragment>
       ))}

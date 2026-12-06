@@ -53,13 +53,16 @@ claude mcp add guardrail \
   -- npx -y hedera-guardrail-mcp
 ```
 
-**Install by ENS name.** Once the website has saved the agent to ENS, the command needs only the name:
+**Install by ENS name.** Once the website has saved the agent to ENS, the command needs only the name and the shares file:
 
 ```bash
-claude mcp add guardrail -e AGENT_NAME=<code>.mcp.<label>.carnival.eth -- npx -y hedera-guardrail-mcp
+claude mcp add guardrail \
+  -e AGENT_NAME=<code>.mcp.<label>.carnival.eth \
+  -e AGENT_SHARES=$HOME/Downloads/agent-shares-<id>.json \
+  -- npx -y hedera-guardrail-mcp
 ```
 
-The MCP finds the shares file itself: it looks in `~/.guardrail` and `~/Downloads` for `agent-shares-<code>….json` and takes it only if it is this agent's. Add `-e AGENT_SHARES=<path>` when the file is somewhere else. With no shares file, swaps run as dry-run.
+If `AGENT_SHARES` is left out, the MCP looks in `~/.guardrail` and `~/Downloads` for `agent-shares-<code>….json` and takes it only if it is this agent's. With no shares file, swaps run as dry-run.
 
 At start-up the MCP reads the name's records on Sepolia and takes `EXTENSIONS`, `AMBER_SIZE_PCT`, the thresholds, `VAULT` and `SIGNER_URL` from them (ENS wins over the environment). It refuses to start unless the name resolves to the address in the shares file, `mpc.pubkey` gives that address, the local key share matches `mpc.share.agent`, and the vault lists the address as its agent. The co-signer checks the same name before every signature, so the owner can pause the agent or repoint it by changing a record.
 

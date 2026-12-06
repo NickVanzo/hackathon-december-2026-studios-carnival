@@ -59,7 +59,7 @@ function InstallBlock({
       ) : (
         <p className="muted">
           Save this agent to ENS first (under &quot;ENS name and signing&quot;) and this command
-          needs only the name.
+          needs only the name and the shares file.
         </p>
       )}
       <label className="field">
@@ -70,7 +70,7 @@ function InstallBlock({
           spellCheck={false}
           onChange={(e) => setFolder(e.target.value)}
         />
-        <small>{agentName !== null ? "Usually Downloads, where the MCP finds it by itself." : "Usually Downloads."}</small>
+        <small>Usually Downloads.</small>
       </label>
       <CopyBlock text={command} />
     </>

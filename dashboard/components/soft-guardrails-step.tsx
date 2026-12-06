@@ -47,7 +47,7 @@ function Setting({
   );
 }
 
-/** The wizard's soft-guardrails step: a preset, the two signal sources, and every threshold explained. */
+/** The wizard's soft-guardrails step: a preset, the two signal sources, and every threshold. */
 export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
   const preset = presetOf(options);
   const anyOn = options.extensions.length > 0;
@@ -61,11 +61,9 @@ export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
   return (
     <div className={styles["soft"]}>
       <p className="muted">
-        Soft guardrails are checks the agent runs before every trade, on top of the vault&apos;s hard limits. Each
-        enabled signal reports a level, and the worst one decides: <span className="pill GREEN">GREEN</span> trades
-        within the full hard limits, <span className="pill AMBER">AMBER</span> trades smaller, and{" "}
-        <span className="pill RED">RED</span> only lets the agent exit to USDC. They can tighten the hard limits,
-        never loosen them.
+        Checked before each trade. The worst signal decides: <span className="pill GREEN">GREEN</span> trades,{" "}
+        <span className="pill AMBER">AMBER</span> trades smaller, <span className="pill RED">RED</span> only exits to
+        USDC.
       </p>
 
       <h4>How cautious</h4>
@@ -96,7 +94,7 @@ export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
                 <input type="checkbox" checked={on} onChange={() => toggle(extension.id)} />
                 <strong>{extension.label}</strong>
               </label>
-              <p className="muted">{extension.explain}</p>
+              <p className="muted">{extension.detail}</p>
               {on && (
                 <div className={styles["settings"]}>
                   {NUMBER_SETTINGS.filter((s) => s.extension === extension.id).map((setting) => (
@@ -119,21 +117,13 @@ export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
           </div>
           {Number.isFinite(amberHbar) && (
             <p className="muted">
-              With your limits, an AMBER trade can spend at most {amberHbar} HBAR instead of {maxTradeHbar}.
+              AMBER max: {amberHbar} of {maxTradeHbar} HBAR per trade.
             </p>
           )}
         </>
       ) : (
-        <p className="callout">
-          Both signals are off, so soft guardrails are off. The agent trades with only the vault&apos;s hard limits.
-        </p>
+        <p className="callout">Signals off: hard limits only.</p>
       )}
-
-      <p className="muted">
-        These are saved with the policy in this browser and you can change them later on its card. The signals and the
-        AMBER size are published to the agent&apos;s ENS name when you save it; the thresholds travel in the install
-        command.
-      </p>
     </div>
   );
 }

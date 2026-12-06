@@ -171,6 +171,26 @@ describe('PUT /wallets/:id/ens', () => {
     ).toBe(3);
   });
 
+  it('publishes the thresholds as one JSON record, empty when none are sent', async () => {
+    await putEns();
+    expect(sentTexts()['guardrail.thresholds']).toBe('{}');
+
+    await putEns({ thresholds: { impactRedPct: 5, volAmberPct: 4.5 } });
+    expect(sentTexts()['guardrail.thresholds']).toBe('{"volAmberPct":4.5,"impactRedPct":5}');
+  });
+
+  it.each([
+    ['an unknown threshold', { thresholds: { maxLeverage: 3 } }],
+    ['a negative threshold', { thresholds: { volAmberPct: -1 } }],
+    ['a threshold that is not a number', { thresholds: { volAmberPct: '5' } }],
+  ])('answers 400 invalid_request for %s', async (_case, overrides) => {
+    const response = await putEns(overrides);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid_request' });
+    expect(ens.state.sends).toBe(0);
+  });
+
   it('publishes guardrail.paused, false unless the owner pauses the agent', async () => {
     await putEns();
     expect(sentTexts()['guardrail.paused']).toBe('false');

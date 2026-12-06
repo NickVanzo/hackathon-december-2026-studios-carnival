@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { newsSignal } from '../../news/score.ts';
 import { serve } from '../protocol.ts';
 
-const server = new McpServer({ name: 'guardrail-news', version: '0.1.2' });
+const server = new McpServer({ name: 'guardrail-news', version: '0.1.3' });
 
 server.registerTool(
   'news_signal',

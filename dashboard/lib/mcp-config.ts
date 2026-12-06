@@ -14,15 +14,11 @@ export const EXTENSIONS = [
     id: "news",
     label: "News",
     detail: "Hedera and crypto headlines: hacks, exploits, SEC, outages",
-    explain:
-      "Before each trade the agent reads recent Hedera and crypto headlines and scores them for hacks, exploits, regulator actions and outages. A critical headline about Hedera itself is RED and a severe one is AMBER; market-wide bad news counts only when several headlines agree. If the news cannot be read, the signal is AMBER.",
   },
   {
     id: "trading",
     label: "Trading",
     detail: "HBAR 1h volatility and the pool's price impact",
-    explain:
-      "Before each trade the agent checks how far HBAR's price moved in the last hour, and how much this trade would move the pool's price. A fast market or a thin pool shrinks or blocks the trade.",
   },
 ] as const;
 export type ExtensionId = (typeof EXTENSIONS)[number]["id"];
@@ -38,13 +34,13 @@ export type DemoScenario = (typeof DEMO_SCENARIOS)[number]["id"];
 
 /** A numeric setting: its env var, the extension it belongs to (if any), and the MCP's default. */
 export const NUMBER_SETTINGS = [
-  { key: "amberSizePct", help: "At AMBER the agent may still trade, but only this share of the vault's per-trade and daily limits.", env: "AMBER_SIZE_PCT", extension: null, label: "Size allowed at AMBER", unit: "% of hard limits", fallback: "25" },
-  { key: "newsWindowHours", help: "How far back a headline still counts. Longer is more cautious.", env: "NEWS_WINDOW_HOURS", extension: "news", label: "Headline window", unit: "hours", fallback: "6" },
-  { key: "marketSevereForAmber", help: "How many severe market-wide headlines in that window turn the signal AMBER. Fewer is more cautious.", env: "MARKET_SEVERE_FOR_AMBER", extension: "news", label: "Severe market headlines for AMBER", unit: "headlines", fallback: "3" },
-  { key: "volAmberPct", help: "HBAR moving more than this in one hour, up or down, turns the signal AMBER.", env: "VOL_AMBER_PCT", extension: "trading", label: "Volatility AMBER above", unit: "% in 1h", fallback: "3" },
-  { key: "volRedPct", help: "HBAR moving more than this in one hour turns the signal RED.", env: "VOL_RED_PCT", extension: "trading", label: "Volatility RED above", unit: "% in 1h", fallback: "8" },
-  { key: "impactAmberPct", help: "A trade that would move the pool's price by more than this is AMBER.", env: "IMPACT_AMBER_PCT", extension: "trading", label: "Price impact AMBER above", unit: "%", fallback: "1" },
-  { key: "impactRedPct", help: "A trade that would move the pool's price by more than this is RED.", env: "IMPACT_RED_PCT", extension: "trading", label: "Price impact RED above", unit: "%", fallback: "3" },
+  { key: "amberSizePct", help: "Share of the limits AMBER allows.", env: "AMBER_SIZE_PCT", extension: null, label: "Size allowed at AMBER", unit: "% of hard limits", fallback: "25" },
+  { key: "newsWindowHours", help: "How long a headline counts.", env: "NEWS_WINDOW_HOURS", extension: "news", label: "Headline window", unit: "hours", fallback: "6" },
+  { key: "marketSevereForAmber", help: "Market-wide headlines needed for AMBER.", env: "MARKET_SEVERE_FOR_AMBER", extension: "news", label: "Severe market headlines for AMBER", unit: "headlines", fallback: "3" },
+  { key: "volAmberPct", help: "HBAR's price move in one hour.", env: "VOL_AMBER_PCT", extension: "trading", label: "Volatility AMBER above", unit: "% in 1h", fallback: "3" },
+  { key: "volRedPct", help: "HBAR's price move in one hour.", env: "VOL_RED_PCT", extension: "trading", label: "Volatility RED above", unit: "% in 1h", fallback: "8" },
+  { key: "impactAmberPct", help: "How far this trade moves the pool price.", env: "IMPACT_AMBER_PCT", extension: "trading", label: "Price impact AMBER above", unit: "%", fallback: "1" },
+  { key: "impactRedPct", help: "How far this trade moves the pool price.", env: "IMPACT_RED_PCT", extension: "trading", label: "Price impact RED above", unit: "%", fallback: "3" },
 ] as const;
 export type NumberKey = (typeof NUMBER_SETTINGS)[number]["key"];
 
@@ -128,12 +124,32 @@ export function envFor(options: McpOptions): [string, string][] {
 }
 
 /** Env vars the agent's ENS records replace when it has a name (see test/guardrail-mcp/src/ens.ts). */
-const ENS_SUPPLIED = new Set(["EXTENSIONS", "AMBER_SIZE_PCT", "VAULT", "SIGNER_URL"]);
+const ENS_SUPPLIED = new Set<string>(["EXTENSIONS", "VAULT", "SIGNER_URL", ...NUMBER_SETTINGS.map((s) => s.env)]);
+
+/** Where browsers save the shares file unless the user chose another folder. */
+export const DEFAULT_SHARES_FOLDER = "$HOME/Downloads";
+
+/**
+ * The thresholds that differ from the MCP's defaults, for the `guardrail.thresholds` ENS record.
+ * The AMBER size has its own record, and settings of a disabled extension are left out.
+ */
+export function thresholdsFor(options: McpOptions): Record<string, number> {
+  const thresholds: Record<string, number> = {};
+  for (const s of NUMBER_SETTINGS) {
+    const value = options.numbers[s.key].trim();
+    if (s.extension !== null && options.extensions.includes(s.extension) && value !== s.fallback && NUMBER_PATTERN.test(value)) {
+      thresholds[s.key] = Number(value);
+    }
+  }
+  return thresholds;
+}
 
 /**
  * The command that installs the guardrail core MCP for one vault in Claude Code. With an ENS name,
- * the MCP reads the extensions, AMBER size, vault and signer from the name's records, so the command
- * carries only AGENT_NAME, the shares file and the settings ENS does not hold.
+ * the MCP reads the extensions, thresholds, vault and signer from the name's records, so the command
+ * carries only AGENT_NAME and the shares file (plus a demo scenario, when one is set).
+ *
+ * @param sharesFolder - The folder the shares file was saved in, as the shell should see it.
  */
 export function installCommand(
   vault: string,
@@ -141,8 +157,12 @@ export function installCommand(
   credentialsFile: string,
   options: McpOptions,
   agentName: string | null = null,
+  sharesFolder: string = DEFAULT_SHARES_FOLDER,
 ): string {
-  const credentials: [string, string] = ["AGENT_SHARES", `$HOME/Downloads/${credentialsFile}`];
+  const folder = sharesFolder.trim().replace(/\/+$/, "") || DEFAULT_SHARES_FOLDER;
+  const path = `${folder}/${credentialsFile}`;
+  // Quoted when the folder has a space, with $HOME still expanded by the shell.
+  const credentials: [string, string] = ["AGENT_SHARES", /\s/.test(path) ? `"${path}"` : path];
   const env: [string, string][] =
     agentName === null
       ? [["VAULT", vault], ["SIGNER_URL", signerUrl], credentials, ...envFor(options)]

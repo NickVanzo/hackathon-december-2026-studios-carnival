@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
+import { AgentSearch } from "@/components/agent-search";
 import { Hero } from "@/components/hero";
 import { WalletPanel } from "@/components/wallet-panel";
 import { shortAddress } from "@/lib/short-address";
@@ -31,7 +31,7 @@ export default function Page() {
         <button type="button" className="secondary" onClick={() => showHero(true)}>
           ← Home
         </button>
-        <Link href="/agent">Look up an agent</Link>
+        <AgentSearch />
         <span className="topbar-account">
           <span className="muted" title={account}>
             {shortAddress(account)}

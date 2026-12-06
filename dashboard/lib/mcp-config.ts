@@ -147,7 +147,8 @@ export function thresholdsFor(options: McpOptions): Record<string, number> {
 /**
  * The command that installs the guardrail core MCP for one vault in Claude Code. With an ENS name,
  * the MCP reads the extensions, thresholds, vault and signer from the name's records, so the command
- * carries only AGENT_NAME and the shares file (plus a demo scenario, when one is set).
+ * carries only AGENT_NAME (plus a demo scenario, when one is set). The MCP finds the shares file in
+ * Downloads by itself, so AGENT_SHARES is added only when the file was saved in another folder.
  *
  * @param sharesFolder - The folder the shares file was saved in, as the shell should see it.
  */
@@ -166,7 +167,11 @@ export function installCommand(
   const env: [string, string][] =
     agentName === null
       ? [["VAULT", vault], ["SIGNER_URL", signerUrl], credentials, ...envFor(options)]
-      : [["AGENT_NAME", agentName], credentials, ...envFor(options).filter(([k]) => !ENS_SUPPLIED.has(k))];
+      : [
+          ["AGENT_NAME", agentName],
+          ...(folder === DEFAULT_SHARES_FOLDER ? [] : [credentials]),
+          ...envFor(options).filter(([k]) => !ENS_SUPPLIED.has(k)),
+        ];
   return ["claude mcp add guardrail \\", ...env.map(([k, v]) => `  -e ${k}=${v} \\`), `  -- npx -y ${MCP_PACKAGE}`].join("\n");
 }
 

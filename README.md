@@ -121,7 +121,7 @@ Only the owner can change limits, pause, unpause or withdraw. The swap output al
 
 An agent's name looks like `<code>.mcp.<label>.carnival.eth`. Its records hold the vault address, the signer URL, the enabled extensions, the thresholds, a `guardrail.paused` flag and the wallet's public key.
 
-- **Install by name.** The MCP reads the records at start-up, so the install command needs only the name and the shares file.
+- **Install by name.** The MCP reads the records at start-up, so the install command needs only the name.
 - **Binding check.** The MCP refuses to start unless the name resolves to the agent's address and the vault lists that address as its agent.
 - **Signing gate.** For a wallet with a published name, the co-signer reads the name before every signature. It refuses to sign when the name is paused, when it no longer resolves to the wallet, or when the transaction does not go to the vault the name declares.
 - **Public page.** Anyone can open `/agent/<name>` on the dashboard and check the agent's vault, limits and keys without a wallet.
@@ -151,11 +151,10 @@ Needs a wallet on Hedera testnet (MetaMask, or a mobile wallet over WalletConnec
 5. **Copy the install command** into a terminal. It looks like this:
 
    ```bash
-   claude mcp add guardrail \
-     -e AGENT_NAME=<code>.mcp.<label>.carnival.eth \
-     -e AGENT_SHARES=$HOME/Downloads/agent-shares-<id>.json \
-     -- npx -y hedera-guardrail-mcp
+   claude mcp add guardrail -e AGENT_NAME=<code>.mcp.<label>.carnival.eth -- npx -y hedera-guardrail-mcp
    ```
+
+   The name is the only setting. The MCP reads the rest from the name's records and finds the shares file in `~/Downloads` by itself. Without an ENS name, the command lists the vault, the signer, the shares file and the thresholds instead.
 
 6. Ask Claude to check the risk and trade. Watch the trades on the dashboard and the decisions on the HCS topic.
 

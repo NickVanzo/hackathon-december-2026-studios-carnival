@@ -1,9 +1,13 @@
 // Fail-closed behaviour of the soft guardrails. Run with `pnpm test` (node:test through tsx, no network).
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { worstOf, type Level } from './config.ts';
 import { assertQuote, assertSignal, extensionEnv } from './core/extensions.ts';
+import { findSharesFile } from './ens.ts';
 import { parseFeed } from './news/feeds.ts';
 import { verdict } from './policy/limits.ts';
 import type { HardLimits } from './trading/vault.ts';
@@ -65,4 +69,23 @@ test('AMBER cuts the trade size, RED allows only exits', () => {
   assert.equal(verdict('HBAR->USDC', 5, 'AMBER', hard).allowed, true);
   assert.equal(verdict('USDC->HBAR', 1, 'RED', hard).allowed, false);
   assert.equal(verdict('HBAR->USDC', 20, 'RED', hard).allowed, true);
+});
+
+test('the shares file is found from the name, and only when it is this agent\'s', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'guardrail-shares-'));
+  const mine = '0x35Fa5D87E703402711a888d8a72dd1dA3Af245D4';
+  const other = '0x0C7EDBF7EF6BfafA6d6DC57d9F4fAbeE2E418DF6';
+  try {
+    const name = '67c8bbe5.mcp.alice.carnival.eth';
+    assert.equal(await findSharesFile(name, mine, [dir]), null);
+    await writeFile(join(dir, 'agent-shares-67c8bbe5-0000.json'), JSON.stringify({ address: other }));
+    await writeFile(join(dir, 'agent-shares-67c8bbe5-1111 (1).json'), 'not json');
+    await writeFile(join(dir, 'agent-shares-aaaaaaaa-2222.json'), JSON.stringify({ address: mine }));
+    assert.equal(await findSharesFile(name, mine, [dir]), null);
+    await writeFile(join(dir, 'agent-shares-67c8bbe5-51c1.json'), JSON.stringify({ address: mine.toLowerCase() }));
+    assert.equal(await findSharesFile(name, mine, [join(dir, 'missing'), dir]), join(dir, 'agent-shares-67c8bbe5-51c1.json'));
+    assert.equal(await findSharesFile('../../etc.mcp.alice.carnival.eth', mine, [dir]), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

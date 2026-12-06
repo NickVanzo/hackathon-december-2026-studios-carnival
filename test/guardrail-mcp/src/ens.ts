@@ -1,5 +1,6 @@
 /**
  * AGENT_NAME=<code>.mcp.<user>.carnival.eth makes the agent's ENS name the source of its configuration.
+ * It can be the only setting: the shares file is found in ~/.guardrail or ~/Downloads when AGENT_SHARES is unset.
  *
  * The name's records (on Sepolia, ENSv2) say which extensions run, how strict AMBER is, and which vault
  * and signer the agent uses. They replace EXTENSIONS, AMBER_SIZE_PCT, VAULT and SIGNER_URL, so the owner
@@ -11,7 +12,9 @@
  * This module must not import ./config.ts: it runs first and writes the environment config.ts reads.
  */
 import { createHash, ECDH } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 import { createPublicClient, http, isAddress, isAddressEqual, parseAbi, type Address, type Hex } from 'viem';
 import { publicKeyToAddress } from 'viem/accounts';
@@ -128,6 +131,35 @@ export function shareFingerprint(share: Uint8Array): string {
   return `sha256:${createHash('sha256').update(share).digest('hex')}`;
 }
 
+/** Where the shares file is looked for when AGENT_SHARES is not set: the MCP's own folder, then the browser's. */
+export function defaultSharesDirs(home: string = homedir()): string[] {
+  return [join(home, '.guardrail'), join(home, 'Downloads')];
+}
+
+/**
+ * Finds the agent's shares file without being told its path. The dashboard saves it as
+ * `agent-shares-<wallet id>.json`, and the name's first label is the first 8 hex digits of that id.
+ * Only a file whose address is the name's address is accepted, so another agent's file is never picked;
+ * the binding check then verifies the key share itself. Returns null when no such file exists.
+ */
+export async function findSharesFile(name: string, address: Address, dirs: string[] = defaultSharesDirs()): Promise<string | null> {
+  const code = name.split('.')[0] ?? '';
+  if (!/^[0-9a-f]{8}$/.test(code)) return null;
+  for (const dir of dirs) {
+    const files = await readdir(dir).catch(() => [] as string[]);
+    for (const file of files.filter((f) => f.startsWith(`agent-shares-${code}`) && f.endsWith('.json')).sort()) {
+      const path = join(dir, file);
+      try {
+        const own = JSON.parse(await readFile(path, 'utf8')) as { address?: unknown };
+        if (typeof own.address === 'string' && isAddress(own.address) && isAddressEqual(own.address, address)) return path;
+      } catch {
+        // Unreadable or not JSON: not our file.
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Checks the name belongs to this agent: the published MPC public key gives the name's address, the local
  * shares file is for that address and holds the share the name commits to, and the vault lists it as agent.
@@ -161,7 +193,7 @@ async function checkBinding(agent: EnsAgentConfig, env: NodeJS.ProcessEnv): Prom
       notes.push('the local key share matches the fingerprint on the name');
     }
   } else {
-    notes.push('no AGENT_SHARES, so the name was not checked against a local wallet');
+    notes.push(`no shares file: AGENT_SHARES is not set and none for this agent was found in ${defaultSharesDirs().join(' or ')}, so swaps run as dry-run`);
   }
   if (agent.vault) {
     const hedera = createPublicClient({ transport: http(env.HEDERA_RPC ?? 'https://testnet.hashio.io/api') });
@@ -182,7 +214,13 @@ export async function applyEnsConfig(env: NodeJS.ProcessEnv = process.env): Prom
   const rawName = env.AGENT_NAME?.trim();
   if (!rawName) return null;
   const agent = await resolveAgentName(rawName, env);
+  let found: string | null = null;
+  if (!env.AGENT_SHARES && !env.AGENT_CREDENTIALS) {
+    found = await findSharesFile(agent.name, agent.address);
+    if (found !== null) env.AGENT_SHARES = found;
+  }
   const notes = await checkBinding(agent, env);
+  if (found !== null) notes.unshift(`shares file found at ${found}`);
 
   if (agent.extensions !== undefined) env.EXTENSIONS = agent.extensions;
   if (agent.amberSizePct !== undefined) env.AMBER_SIZE_PCT = agent.amberSizePct;

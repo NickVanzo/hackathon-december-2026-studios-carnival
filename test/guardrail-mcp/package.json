@@ -1,6 +1,6 @@
 {
   "name": "hedera-guardrail-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Guardrails for AI agents trading on Hedera: a core MCP plus pluggable News and Trading extension MCPs that shrink or block risky swaps, over an on-chain GuardedVault with hard limits, a threshold (MPC) wallet and an ENS name.",
   "homepage": "https://carnival.xseedevelopment.com",
   "bugs": {

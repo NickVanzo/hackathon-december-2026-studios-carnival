@@ -78,7 +78,7 @@ function connect(name: ExtensionName): Promise<Client> {
     client = (async () => {
       const { command, args } = commandFor(name);
       const transport = new StdioClientTransport({ command, args, env: extensionEnv(), stderr: 'inherit' });
-      const c = new Client({ name: 'guardrail-core', version: '0.1.4' });
+      const c = new Client({ name: 'guardrail-core', version: '0.1.5' });
       await c.connect(transport);
       transport.onclose = () => clients.delete(name);
       return c;

@@ -1,7 +1,11 @@
 {
   "name": "hedera-guardrail-mcp",
   "version": "0.1.4",
-  "description": "Soft guardrails for AI agents trading on Hedera: a core MCP plus pluggable News and Trading extension MCPs, over an on-chain GuardedVault with hard limits and a 2-of-3 MPC wallet.",
+  "description": "Guardrails for AI agents trading on Hedera: a core MCP plus pluggable News and Trading extension MCPs that shrink or block risky swaps, over an on-chain GuardedVault with hard limits, a threshold (MPC) wallet and an ENS name.",
+  "homepage": "https://carnival.xseedevelopment.com",
+  "bugs": {
+    "url": "https://github.com/NickVanzo/hackathon-december-2026-studios-carnival/issues"
+  },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -16,7 +20,11 @@
     "defi",
     "saucerswap",
     "mpc",
-    "claude"
+    "claude",
+    "model-context-protocol",
+    "hbar",
+    "ens",
+    "hcs"
   ],
   "type": "module",
   "bin": {

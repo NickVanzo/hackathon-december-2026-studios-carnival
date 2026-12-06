@@ -1,6 +1,26 @@
 # hedera-guardrail-mcp
 
-A **core MCP** and two **extension MCPs** that let an AI agent trade HBAR ⇄ USDC on Hedera testnet (SaucerSwap V1) within two guardrail layers.
+Guardrails for AI agents that trade. A **core MCP** and two **extension MCPs** that let an agent (Claude Code, or any MCP client) trade HBAR ⇄ USDC on Hedera testnet (SaucerSwap V1) within two guardrail layers: limits enforced on-chain by a vault the owner controls, and risk checks that shrink or block a trade before it is signed.
+
+Part of **Carnival Security**, built at ETHGlobal Agentic Markets.
+
+| | |
+|---|---|
+| Dashboard (create the wallet and the vault) | <https://carnival.xseedevelopment.com> |
+| Source, architecture and security model | [GitHub repository](https://github.com/NickVanzo/hackathon-december-2026-studios-carnival#readme) |
+| Live decision log | Hedera Consensus Service topic [`0.0.11749002`](https://hashscan.io/testnet/topic/0.0.11749002) |
+
+## Try it in one minute
+
+No wallet, no funds, no clone. Needs Node 20+ and Claude Code.
+
+```bash
+claude mcp add guardrail -e DEMO_SCENARIO=bad_news -- npx -y hedera-guardrail-mcp
+```
+
+Then ask Claude: *"Check the risk, then swap 600 HBAR to USDC."* The MCP runs as a dry-run with development limits (500 HBAR per trade) and live market data. The demo scenario injects one severe Hedera headline, so risk is AMBER: the swap is blocked, and the answer tells the agent to retry with 125 HBAR or less. Nothing is signed or sent.
+
+## How it works
 
 ```
 Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that can act
@@ -21,7 +41,7 @@ Claude ──► Guardrail CORE MCP  (src/index.ts)        the only part that ca
   - **RED** = exits (HBAR→USDC) only.
 - **Hard guardrails (the `GuardedVault` contract).** Fixed on-chain limits the agent can never exceed.
 
-## Install (no clone needed)
+## Install for a real vault
 
 Needs Node 20+ and Claude Code. The [dashboard](https://carnival.xseedevelopment.com) (create wallet → create vault → deposit) shows this command filled in:
 

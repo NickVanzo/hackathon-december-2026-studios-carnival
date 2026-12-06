@@ -24,6 +24,8 @@ export const ENS_KEYS = {
   amberSizePct: 'guardrail.amber-size-pct',
   vault: 'guardrail.vault',
   signer: 'guardrail.signer',
+  /** JSON object of soft-guardrail thresholds; a missing key means the default. */
+  thresholds: 'guardrail.thresholds',
   /** `true` while the owner has paused the agent. The co-signer refuses to sign while it is set. */
   paused: 'guardrail.paused',
   /** The MPC wallet's compressed group public key. Its address must be the name's address. */
@@ -39,6 +41,8 @@ export type EnsAgentConfig = {
   amberSizePct?: string;
   vault?: Address;
   signer?: string;
+  /** Environment variables for the thresholds the name sets, e.g. `{ VOL_RED_PCT: '12' }`. */
+  thresholds: Record<string, string>;
   paused: boolean;
   mpcPubkey?: string;
   shareAgent?: string;
@@ -50,7 +54,7 @@ const vaultAbi = parseAbi(['function agent() view returns (address)']);
 export async function resolveAgentName(rawName: string, env: NodeJS.ProcessEnv = process.env): Promise<EnsAgentConfig> {
   const name = normalize(rawName);
   const ens = createPublicClient({ chain: sepolia, transport: http(env.ENS_RPC ?? 'https://ethereum-sepolia-rpc.publicnode.com') });
-  const [address, extensions, amberSizePct, vault, signer, paused, mpcPubkey, shareAgent] = await Promise.all([
+  const [address, extensions, amberSizePct, vault, signer, paused, mpcPubkey, shareAgent, thresholds] = await Promise.all([
     ens.getEnsAddress({ name }),
     ens.getEnsText({ name, key: ENS_KEYS.extensions }),
     ens.getEnsText({ name, key: ENS_KEYS.amberSizePct }),
@@ -59,6 +63,7 @@ export async function resolveAgentName(rawName: string, env: NodeJS.ProcessEnv =
     ens.getEnsText({ name, key: ENS_KEYS.paused }),
     ens.getEnsText({ name, key: ENS_KEYS.mpcPubkey }),
     ens.getEnsText({ name, key: ENS_KEYS.shareAgent }),
+    ens.getEnsText({ name, key: ENS_KEYS.thresholds }),
   ]);
   if (!address) throw new Error(`${name} does not resolve to an address on Sepolia`);
   if (vault && !isAddress(vault)) throw new Error(`${name}: ${ENS_KEYS.vault} is not an address`);
@@ -74,10 +79,41 @@ export async function resolveAgentName(rawName: string, env: NodeJS.ProcessEnv =
     amberSizePct: amberSizePct || undefined,
     vault: (vault || undefined) as Address | undefined,
     signer: signer || undefined,
+    thresholds: parseThresholds(name, thresholds),
     paused: paused?.trim().toLowerCase() === 'true',
     mpcPubkey: mpcPubkey || undefined,
     shareAgent: shareAgent || undefined,
   };
+}
+
+/** Threshold keys of `guardrail.thresholds` and the environment variable each one sets. */
+const THRESHOLD_ENV: Record<string, string> = {
+  newsWindowHours: 'NEWS_WINDOW_HOURS',
+  marketSevereForAmber: 'MARKET_SEVERE_FOR_AMBER',
+  volAmberPct: 'VOL_AMBER_PCT',
+  volRedPct: 'VOL_RED_PCT',
+  impactAmberPct: 'IMPACT_AMBER_PCT',
+  impactRedPct: 'IMPACT_RED_PCT',
+};
+
+/** Reads the thresholds record. Unknown keys are ignored; a malformed record or value refuses to start. */
+export function parseThresholds(name: string, raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`${name}: ${ENS_KEYS.thresholds} is not JSON`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${name}: ${ENS_KEYS.thresholds} must be a JSON object`);
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const variable = THRESHOLD_ENV[key];
+    if (variable === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error(`${name}: ${ENS_KEYS.thresholds}.${key} must be a number, 0 or more`);
+    env[variable] = String(value);
+  }
+  return env;
 }
 
 /** The Ethereum address of a 33-byte compressed secp256k1 public key. Throws when it is not one. */
@@ -152,10 +188,11 @@ export async function applyEnsConfig(env: NodeJS.ProcessEnv = process.env): Prom
   if (agent.amberSizePct !== undefined) env.AMBER_SIZE_PCT = agent.amberSizePct;
   if (agent.vault !== undefined) env.VAULT = agent.vault;
   if (agent.signer !== undefined) env.SIGNER_URL = agent.signer;
+  Object.assign(env, agent.thresholds);
   env.GUARDRAIL_ENS_PAUSED = agent.paused ? 'true' : 'false';
   if (agent.paused) notes.push('PAUSED by the owner on ENS: the co-signer will refuse to sign until it is unpaused');
 
-  const applied = Object.entries({ extensions: agent.extensions, 'amber %': agent.amberSizePct, vault: agent.vault, signer: agent.signer })
+  const applied = Object.entries({ extensions: agent.extensions, 'amber %': agent.amberSizePct, vault: agent.vault, signer: agent.signer, ...agent.thresholds })
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}=${v}`);
   // stderr only: stdout carries the MCP protocol.

@@ -128,12 +128,32 @@ export function envFor(options: McpOptions): [string, string][] {
 }
 
 /** Env vars the agent's ENS records replace when it has a name (see test/guardrail-mcp/src/ens.ts). */
-const ENS_SUPPLIED = new Set(["EXTENSIONS", "AMBER_SIZE_PCT", "VAULT", "SIGNER_URL"]);
+const ENS_SUPPLIED = new Set<string>(["EXTENSIONS", "VAULT", "SIGNER_URL", ...NUMBER_SETTINGS.map((s) => s.env)]);
+
+/** Where browsers save the shares file unless the user chose another folder. */
+export const DEFAULT_SHARES_FOLDER = "$HOME/Downloads";
+
+/**
+ * The thresholds that differ from the MCP's defaults, for the `guardrail.thresholds` ENS record.
+ * The AMBER size has its own record, and settings of a disabled extension are left out.
+ */
+export function thresholdsFor(options: McpOptions): Record<string, number> {
+  const thresholds: Record<string, number> = {};
+  for (const s of NUMBER_SETTINGS) {
+    const value = options.numbers[s.key].trim();
+    if (s.extension !== null && options.extensions.includes(s.extension) && value !== s.fallback && NUMBER_PATTERN.test(value)) {
+      thresholds[s.key] = Number(value);
+    }
+  }
+  return thresholds;
+}
 
 /**
  * The command that installs the guardrail core MCP for one vault in Claude Code. With an ENS name,
- * the MCP reads the extensions, AMBER size, vault and signer from the name's records, so the command
- * carries only AGENT_NAME, the shares file and the settings ENS does not hold.
+ * the MCP reads the extensions, thresholds, vault and signer from the name's records, so the command
+ * carries only AGENT_NAME and the shares file (plus a demo scenario, when one is set).
+ *
+ * @param sharesFolder - The folder the shares file was saved in, as the shell should see it.
  */
 export function installCommand(
   vault: string,
@@ -141,8 +161,12 @@ export function installCommand(
   credentialsFile: string,
   options: McpOptions,
   agentName: string | null = null,
+  sharesFolder: string = DEFAULT_SHARES_FOLDER,
 ): string {
-  const credentials: [string, string] = ["AGENT_SHARES", `$HOME/Downloads/${credentialsFile}`];
+  const folder = sharesFolder.trim().replace(/\/+$/, "") || DEFAULT_SHARES_FOLDER;
+  const path = `${folder}/${credentialsFile}`;
+  // Quoted when the folder has a space, with $HOME still expanded by the shell.
+  const credentials: [string, string] = ["AGENT_SHARES", /\s/.test(path) ? `"${path}"` : path];
   const env: [string, string][] =
     agentName === null
       ? [["VAULT", vault], ["SIGNER_URL", signerUrl], credentials, ...envFor(options)]

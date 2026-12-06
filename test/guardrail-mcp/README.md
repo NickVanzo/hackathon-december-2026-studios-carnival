@@ -42,7 +42,7 @@ claude mcp add guardrail \
   -- npx -y hedera-guardrail-mcp
 ```
 
-At start-up the MCP reads the name's records on Sepolia and takes `EXTENSIONS`, `AMBER_SIZE_PCT`, `VAULT` and `SIGNER_URL` from them (ENS wins over the environment). It refuses to start unless the name resolves to the address in the shares file, `mpc.pubkey` gives that address, the local key share matches `mpc.share.agent`, and the vault lists the address as its agent. The co-signer checks the same name before every signature, so the owner can pause the agent or repoint it by changing a record.
+At start-up the MCP reads the name's records on Sepolia and takes `EXTENSIONS`, `AMBER_SIZE_PCT`, the thresholds, `VAULT` and `SIGNER_URL` from them (ENS wins over the environment). It refuses to start unless the name resolves to the address in the shares file, `mpc.pubkey` gives that address, the local key share matches `mpc.share.agent`, and the vault lists the address as its agent. The co-signer checks the same name before every signature, so the owner can pause the agent or repoint it by changing a record.
 
 **Choose the extensions** with `EXTENSIONS`. Risk is the worst of the enabled signals.
 

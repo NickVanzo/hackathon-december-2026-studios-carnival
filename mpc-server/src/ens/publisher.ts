@@ -20,9 +20,11 @@ import {
   ENS_TEXT_KEYS,
   labelName,
   MPC_SCHEME,
+  thresholdsRecord,
   resolverAbi,
   type ExtensionsValue,
   type RecordWrite,
+  type Thresholds,
 } from '#src/ens/names.ts';
 
 /** ENS on Sepolia, as the publisher needs it. Replaced by a fake in tests. */
@@ -63,6 +65,8 @@ export type PublishAgentInput = {
   extensions: ExtensionsValue;
   amberSizePct: number;
   vault: Address;
+  /** Soft-guardrail thresholds that differ from the MCP's defaults. Empty means all defaults. */
+  thresholds: Thresholds;
   /** True while the owner wants the agent stopped. */
   paused: boolean;
   /** The wallet's compressed group public key. */
@@ -125,6 +129,7 @@ export function createEnsPublisher(
         [ENS_TEXT_KEYS.amberSizePct]: String(input.amberSizePct),
         [ENS_TEXT_KEYS.vault]: input.vault,
         [ENS_TEXT_KEYS.signer]: settings.signerUrl,
+        [ENS_TEXT_KEYS.thresholds]: thresholdsRecord(input.thresholds),
         [ENS_TEXT_KEYS.paused]: input.paused ? 'true' : 'false',
         [ENS_TEXT_KEYS.mpcPubkey]: input.publicKey,
         [ENS_TEXT_KEYS.mpcScheme]: MPC_SCHEME,

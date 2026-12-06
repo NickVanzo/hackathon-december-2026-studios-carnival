@@ -93,6 +93,8 @@ export interface PublishEnsRequest {
   readonly extensions: string;
   readonly amberSizePct: number;
   readonly vault: string;
+  /** Soft-guardrail thresholds that differ from the MCP's defaults. */
+  readonly thresholds: Readonly<Record<string, number>>;
   /** The owner's kill switch: while true, the co-signer refuses to sign for this agent. */
   readonly paused: boolean;
 }

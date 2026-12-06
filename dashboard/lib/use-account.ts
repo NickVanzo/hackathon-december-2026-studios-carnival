@@ -1,94 +1,47 @@
 import { useEffect, useState } from "react";
 
-import { getProvider, parseAccount, requestAccounts } from "@/lib/ethereum";
+import { getAppKit } from "@/lib/appkit";
 import { describeError } from "@/lib/errors";
-
-const PROVIDER_MISSING = "MetaMask not found";
 
 export interface AccountState {
   readonly account: string | null;
-  readonly providerMissing: boolean;
   readonly error: string | null;
+  /** Opens the Reown wallet picker (browser wallets, or a WalletConnect QR code). */
   readonly connect: () => Promise<void>;
-  /** Signs out of the dashboard. MetaMask stays authorised, so connecting again needs no approval. */
-  readonly disconnect: () => void;
-}
-
-const SIGNED_OUT_KEY = "guardrail-signed-out";
-
-function isSignedOut(): boolean {
-  try {
-    return window.localStorage.getItem(SIGNED_OUT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberSignedOut(signedOut: boolean): void {
-  try {
-    if (signedOut) window.localStorage.setItem(SIGNED_OUT_KEY, "1");
-    else window.localStorage.removeItem(SIGNED_OUT_KEY);
-  } catch {
-    // Private mode: the sign-out then lasts until the page is reloaded.
-  }
+  /** Ends the wallet session, so the next connect asks the wallet again. */
+  readonly disconnect: () => Promise<void>;
 }
 
 /**
- * Tracks the MetaMask account. On mount it reads already-authorized accounts with `eth_accounts`
- * (no prompt), and it follows `accountsChanged`. After a sign-out it stays signed out, across
- * reloads too, until the user connects again.
+ * Tracks the connected wallet account through Reown AppKit. AppKit restores the last session on
+ * load without prompting, and reports account switches and disconnects made in the wallet.
  */
 export function useAccount(): AccountState {
   const [account, setAccount] = useState<string | null>(null);
-  const [providerMissing, setProviderMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const provider = getProvider();
-    if (provider === undefined) {
-      setProviderMissing(true);
-      return;
-    }
-    const onAccountsChanged = (accounts: unknown): void => {
-      if (!isSignedOut()) setAccount(parseAccount(accounts));
+    const sync = (state: { address?: string | undefined; isConnected: boolean } | undefined): void => {
+      setAccount(state?.isConnected === true && state.address !== undefined ? state.address : null);
     };
-    provider.on("accountsChanged", onAccountsChanged);
-    provider.request({ method: "eth_accounts" }).then(
-      (accounts) => {
-        if (!isSignedOut()) setAccount(parseAccount(accounts));
-      },
-      (err: unknown) => {
-        setError(describeError(err));
-      },
-    );
-    return () => provider.removeListener("accountsChanged", onAccountsChanged);
+    const appKit = getAppKit();
+    sync(appKit.getAccount("eip155"));
+    return appKit.subscribeAccount(sync, "eip155");
   }, []);
 
-  async function connect(): Promise<void> {
-    const provider = getProvider();
-    if (provider === undefined) {
-      setError(PROVIDER_MISSING);
-      return;
-    }
+  async function run(action: () => Promise<unknown>): Promise<void> {
     setError(null);
     try {
-      const next = await requestAccounts(provider);
-      if (next === null) {
-        setError("MetaMask returned no accounts");
-        return;
-      }
-      rememberSignedOut(false);
-      setAccount(next);
+      await action();
     } catch (err) {
       setError(describeError(err));
     }
   }
 
-  function disconnect(): void {
-    rememberSignedOut(true);
-    setError(null);
-    setAccount(null);
-  }
-
-  return { account, providerMissing, error, connect, disconnect };
+  return {
+    account,
+    error,
+    connect: () => run(() => getAppKit().open()),
+    disconnect: () => run(() => getAppKit().disconnect()),
+  };
 }

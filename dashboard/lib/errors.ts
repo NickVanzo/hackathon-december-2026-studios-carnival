@@ -1,9 +1,9 @@
 import { isRecord } from "@/lib/guards";
 
 /**
- * Turns anything thrown by fetch, MetaMask or WebCrypto into a line of text for the UI.
+ * Turns anything thrown by fetch, the wallet or WebCrypto into a line of text for the UI.
  *
- * MetaMask rejections are plain `{ code, message }` objects rather than Error instances, so the
+ * Wallet rejections are plain `{ code, message }` objects rather than Error instances, so the
  * code is appended to them when present.
  */
 export function describeError(error: unknown): string {

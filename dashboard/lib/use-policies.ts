@@ -16,7 +16,7 @@ export function usePolicies(account: string): Policies {
   const [error, setError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
-  // Reads use the public relay: no MetaMask call or network switch until a button is clicked.
+  // Reads use the public relay: no wallet call or network switch until a button is clicked.
   useEffect(() => {
     let active = true;
     listVaults(hederaReadProvider, account).then(

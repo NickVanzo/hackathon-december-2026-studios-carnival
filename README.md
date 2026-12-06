@@ -43,7 +43,7 @@ A hard rule stopping a transaction on-chain, on an earlier test vault: [`Slippag
 ## Architecture
 
 ```
-                 ┌────────────────────── owner (MetaMask) ──────────────────────┐
+                 ┌─────────────────────── owner (wallet) ───────────────────────┐
                  │ creates the vault, sets limits, deposits, pauses, withdraws  │
                  ▼                                                              ▼
            Dashboard (Next.js)                                         ENS name on Sepolia
@@ -142,9 +142,9 @@ Other scenarios: `hack` (news RED), `vol_spike` (market AMBER), `crash` (market 
 
 ### Full flow on testnet
 
-Needs MetaMask and some testnet HBAR from the [Hedera faucet](https://portal.hedera.com/faucet).
+Needs a wallet on Hedera testnet (MetaMask, or a mobile wallet over WalletConnect) and some testnet HBAR from the [Hedera faucet](https://portal.hedera.com/faucet).
 
-1. Open the [dashboard](https://carnival.xseedevelopment.com) and connect MetaMask.
+1. Open the [dashboard](https://carnival.xseedevelopment.com) and connect your wallet.
 2. **Create the agent wallet.** The agent's key share downloads once as `agent-shares-<id>.json`. It cannot be downloaded again.
 3. **Create the vault.** Set the cap per trade, the cap per day and the slippage. Deposit HBAR.
 4. **Save the agent to ENS** (optional). Choose the extensions and how strict AMBER is.
@@ -190,7 +190,7 @@ What each layer guarantees, and what it does not.
 - **The soft guardrails are advisory.** They run in the MCP on the agent's machine. An agent that holds its own share file could call the signer without the MCP, or start the MCP with `EXTENSIONS=none`. The on-chain limits are the backstop.
 - **The co-signer's rules come from ENS.** For a wallet with a published name, the signer signs only transactions to the declared vault and stops when the name is paused. A wallet without a name is not gated: the signer co-signs any transaction for it.
 - **Key generation is a trusted setup.** The signer runs the key generation for all three shares, so it sees every share once at creation. It keeps its own share, returns the agent's share once, and stores the owner's share encrypted to a key only the owner can derive. Signing today is agent + server. Recovery with the owner's share has no user interface yet.
-- **The threshold wallet holds only gas.** The traded funds sit in the vault, which the owner controls from MetaMask.
+- **The threshold wallet holds only gas.** The traded funds sit in the vault, which the owner controls from their own wallet.
 - **The HCS log is self-reported.** It records every decision the guardrail MCP makes. A transaction sent without the MCP writes no HCS message. The vault's `GuardedSwap` event is the record that cannot be skipped.
 - **Headlines are data.** The level is set by keyword rules, so a headline cannot change the policy. The reasons the tools return carry keyword names and counts, never headline text. Only `get_news` returns headlines, and it marks them as untrusted.
 - **Extensions get no secrets.** They are started with a minimal environment, and an answer that is not a valid signal counts as AMBER.
@@ -217,7 +217,7 @@ What each layer guarantees, and what it does not.
 ## Built during the event, and how AI was used
 
 - **Everything in this repository was written during the event.** The first commit is from 2026-12-05.
-- **Reused, not ours:** the DKLs23 implementation (`@silencelaboratories/dkls-wasm-ll-node`), viem, the MCP TypeScript SDK, Fastify, Next.js, the Hiero (Hedera) SDK, the deployed SaucerSwap V1 contracts and the ENS contracts on Sepolia.
+- **Reused, not ours:** the DKLs23 implementation (`@silencelaboratories/dkls-wasm-ll-node`), viem, Reown AppKit and ethers (wallet connection), the MCP TypeScript SDK, Fastify, Next.js, the Hiero (Hedera) SDK, the deployed SaucerSwap V1 contracts and the ENS contracts on Sepolia.
 - **AI tools:** we used Claude Code throughout, for code, tests, reviews and documentation. 51 of the 96 commits carry a `Co-Authored-By: Claude` trailer.
 - **Planning artefacts:** the specs and plans we gave to the agent are in [`docs/superpowers`](docs/superpowers), with the product spec in [`docs/guardrail-mcp-spec.md`](docs/guardrail-mcp-spec.md).
 - **Human decisions:** the product idea, the two-layer design, the choice of Hedera, SaucerSwap, DKLs23 and ENS, the limits and thresholds, and every deployment and on-chain transaction.

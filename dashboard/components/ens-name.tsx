@@ -14,7 +14,7 @@ import {
   sepoliaTx,
   type SavedEns,
 } from "@/lib/ens";
-import { getProvider } from "@/lib/ethereum";
+import { getProvider, WALLET_MISSING } from "@/lib/ethereum";
 import type { McpOptions } from "@/lib/mcp-config";
 
 /**
@@ -65,7 +65,7 @@ export function EnsName({
   async function save(pausedNext: boolean = paused): Promise<void> {
     const provider = getProvider();
     if (provider === undefined) {
-      setError("MetaMask not found");
+      setError(WALLET_MISSING);
       return;
     }
     if (label === null || amberSizePct === null) {

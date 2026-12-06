@@ -1,56 +1,36 @@
+import { getAppKit } from "@/lib/appkit";
 import { utf8ToHex } from "@/lib/hex";
 
+/** The EIP-1193 surface the dashboard uses. Injected and WalletConnect providers both have it. */
 export interface EthereumProvider {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
-  on(event: "accountsChanged", listener: (accounts: unknown) => void): void;
-  removeListener(event: "accountsChanged", listener: (accounts: unknown) => void): void;
 }
 
-declare global {
-  interface Window {
-    ethereum?: EthereumProvider;
-  }
-}
+export const WALLET_MISSING = "No wallet connected. Sign out and connect again.";
 
-const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 const SIGNATURE_PATTERN = /^0x[0-9a-fA-F]{130}$/;
 
+/** The connected wallet's provider from Reown AppKit, or undefined when no wallet is connected. */
 export function getProvider(): EthereumProvider | undefined {
-  return window.ethereum;
+  const provider = getAppKit().getWalletProvider();
+  return provider === undefined || provider === null ? undefined : (provider as EthereumProvider);
 }
 
 /**
- * Returns the first account in an `accounts` value from MetaMask, or null when there is none.
- */
-export function parseAccount(value: unknown): string | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const accounts: unknown[] = value;
-  const first = accounts[0];
-  return typeof first === "string" && ADDRESS_PATTERN.test(first) ? first : null;
-}
-
-export async function requestAccounts(provider: EthereumProvider): Promise<string | null> {
-  return parseAccount(await provider.request({ method: "eth_requestAccounts" }));
-}
-
-/**
- * Re-confirms with MetaMask, right before a signature or transaction, that `address` is still
- * authorized for this site. `eth_requestAccounts` does not prompt when it already is, and it
- * prompts (unlock or reconnect) when it isn't, which avoids MetaMask's 4100 "not authorized" error.
+ * Re-confirms with the wallet, right before a signature or transaction, that `address` is still
+ * one of its connected accounts. `eth_accounts` never prompts.
  *
- * @throws Error when MetaMask authorizes accounts that don't include `address`.
+ * @throws Error when the wallet's connected accounts don't include `address`.
  */
 export async function ensureAuthorized(provider: EthereumProvider, address: string): Promise<void> {
-  const accounts = await provider.request({ method: "eth_requestAccounts" });
+  const accounts = await provider.request({ method: "eth_accounts" });
   const authorized = Array.isArray(accounts)
     ? accounts.some((a) => typeof a === "string" && a.toLowerCase() === address.toLowerCase())
     : false;
   if (!authorized) {
     throw new Error(
-      `MetaMask has not authorized ${address} for this site. Select that account in MetaMask, ` +
-        "or connect it under MetaMask > Connected sites, then reload.",
+      `Your wallet is not connected as ${address}. Select that account in the wallet, ` +
+        "or sign out and connect with it.",
     );
   }
 }
@@ -70,7 +50,10 @@ export async function personalSign(
     params: [utf8ToHex(message), address],
   });
   if (typeof signature !== "string" || !SIGNATURE_PATTERN.test(signature)) {
-    throw new Error("MetaMask returned an invalid personal_sign signature (expected 65 bytes)");
+    throw new Error(
+      "The wallet returned an invalid personal_sign signature (expected 65 bytes). " +
+        "Smart-account wallets are not supported: use a regular (EOA) wallet.",
+    );
   }
   return signature;
 }

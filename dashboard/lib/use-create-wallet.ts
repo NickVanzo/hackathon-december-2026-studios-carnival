@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { createAgentWallet } from "@/lib/create-wallet";
 import { downloadJson } from "@/lib/download";
-import { getProvider } from "@/lib/ethereum";
+import { getProvider, WALLET_MISSING } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 
 export interface CreateWalletState {
@@ -22,7 +22,7 @@ export function useCreateWallet(ownerAddress: string, onCreated: () => void): Cr
   async function create(): Promise<void> {
     const provider = getProvider();
     if (provider === undefined) {
-      setError("MetaMask not found");
+      setError(WALLET_MISSING);
       return;
     }
     setBusy(true);

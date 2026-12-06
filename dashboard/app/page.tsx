@@ -9,7 +9,7 @@ import { shortAddress } from "@/lib/short-address";
 import { useAccount } from "@/lib/use-account";
 
 export default function Page() {
-  const { account, providerMissing, error, connect, disconnect } = useAccount();
+  const { account, error, connect, disconnect } = useAccount();
   const [onHero, setOnHero] = useState(false);
   const showHero = (show: boolean) => {
     setOnHero(show);
@@ -18,7 +18,6 @@ export default function Page() {
   if (account === null || onHero) {
     return (
       <Hero
-        providerMissing={providerMissing}
         connected={account !== null}
         error={error}
         onConnect={account === null ? () => void connect() : () => showHero(false)}
@@ -36,7 +35,7 @@ export default function Page() {
           <span className="muted" title={account}>
             {shortAddress(account)}
           </span>
-          <button type="button" className="secondary" onClick={disconnect}>
+          <button type="button" className="secondary" onClick={() => void disconnect()}>
             Sign out
           </button>
         </span>

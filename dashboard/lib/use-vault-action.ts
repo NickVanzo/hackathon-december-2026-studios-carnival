@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { ensureAuthorized, type EthereumProvider, getProvider } from "@/lib/ethereum";
+import { ensureAuthorized, type EthereumProvider, getProvider, WALLET_MISSING } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx } from "@/lib/hedera";
 
@@ -23,14 +23,14 @@ async function sendWithWallet(
 ): Promise<string> {
   const provider = getProvider();
   if (provider === undefined) {
-    throw new Error("MetaMask not found");
+    throw new Error(WALLET_MISSING);
   }
   await ensureAuthorized(provider, account);
   await ensureHederaTestnet(provider);
   return action(provider);
 }
 
-/** Runs MetaMask transactions for `account` on Hedera testnet; `onDone` runs after each success. */
+/** Runs wallet transactions for `account` on Hedera testnet; `onDone` runs after each success. */
 export function useVaultAction(account: string, onDone: () => void): VaultAction {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function useVaultAction(account: string, onDone: () => void): VaultAction
   const run: RunVaultAction = async (label, action) => {
     setBusy(true);
     setError(null);
-    setNotice(`${label}… confirm in MetaMask`);
+    setNotice(`${label}… confirm in your wallet`);
     try {
       const txHash = await sendWithWallet(account, action);
       setNotice(`${label}: done (${hashscanTx(txHash)})`);

@@ -7,7 +7,7 @@ import { deriveUserEncryptionPublicKey, USER_KEY_DERIVATION_MESSAGE } from "@/li
  *
  * The returned `agentCredentials` exist only in this response. The caller must keep them.
  *
- * @throws MpcApiError when the server rejects a request, or Error for MetaMask and WebCrypto
+ * @throws MpcApiError when the server rejects a request, or Error for wallet and WebCrypto
  *   failures.
  */
 export async function createAgentWallet(

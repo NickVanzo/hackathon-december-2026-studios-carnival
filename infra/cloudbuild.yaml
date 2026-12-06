@@ -21,6 +21,7 @@ substitutions:
   # Optional; empty keeps the dashboard's built-in default.
   _NEXT_PUBLIC_VAULT_FACTORY: ""
   _NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY: ""
+  _NEXT_PUBLIC_REOWN_PROJECT_ID: ""
   _REGISTRY: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/studios-carnival
 
 steps:
@@ -37,6 +38,8 @@ steps:
       - NEXT_PUBLIC_VAULT_FACTORY=${_NEXT_PUBLIC_VAULT_FACTORY}
       - --build-arg
       - NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY=${_NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY}
+      - --build-arg
+      - NEXT_PUBLIC_REOWN_PROJECT_ID=${_NEXT_PUBLIC_REOWN_PROJECT_ID}
       - -t
       - ${_REGISTRY}/${_SERVICE}:${SHORT_SHA}
       - -t

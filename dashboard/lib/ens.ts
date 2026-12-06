@@ -175,7 +175,7 @@ export async function saveAgentToEns(
   onProgress: (step: string) => void,
 ): Promise<PublishedEns> {
   await ensureAuthorized(provider, input.owner);
-  onProgress("Sign the request in MetaMask (no transaction, no gas)…");
+  onProgress("Sign the request in your wallet (no transaction, no gas)…");
   const challenge = await requestChallenge(input.owner, "update-ens");
   const signature = await personalSign(provider, challenge, input.owner);
   onProgress("Checking the vault on Hedera and writing the records on Sepolia (about 15 to 30 seconds)…");

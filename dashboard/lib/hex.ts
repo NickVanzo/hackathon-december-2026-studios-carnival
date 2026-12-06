@@ -1,6 +1,6 @@
 const HEX_PATTERN = /^[0-9a-fA-F]*$/;
 
-/** Encodes UTF-8 text as a 0x-prefixed hex string, the form MetaMask expects for personal_sign. */
+/** Encodes UTF-8 text as a 0x-prefixed hex string, the form wallets expect for personal_sign. */
 export function utf8ToHex(text: string): string {
   return `0x${bytesToHex(new TextEncoder().encode(text))}`;
 }

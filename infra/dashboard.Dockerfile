@@ -17,12 +17,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_MPC_SERVER_URL
 ARG NEXT_PUBLIC_VAULT_FACTORY
 ARG NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY
-RUN for v in NEXT_PUBLIC_MPC_SERVER_URL NEXT_PUBLIC_VAULT_FACTORY NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY; do \
+ARG NEXT_PUBLIC_REOWN_PROJECT_ID
+RUN for v in NEXT_PUBLIC_MPC_SERVER_URL NEXT_PUBLIC_VAULT_FACTORY NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY NEXT_PUBLIC_REOWN_PROJECT_ID; do \
       val=$(printenv "$v" || true); \
       if [ -n "$val" ]; then echo "$v=$val" >> .env.production; fi; \
     done
 # Drop the raw build args so empty ones aren't inlined; values come from .env.production
-RUN env -u NEXT_PUBLIC_MPC_SERVER_URL -u NEXT_PUBLIC_VAULT_FACTORY -u NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY pnpm build
+RUN env -u NEXT_PUBLIC_MPC_SERVER_URL -u NEXT_PUBLIC_VAULT_FACTORY -u NEXT_PUBLIC_GUARDRAIL_MCP_ENTRY -u NEXT_PUBLIC_REOWN_PROJECT_ID pnpm build
 
 # ── Stage 2: runtime ─────────────────────────────────────────────────────────
 FROM node:22-alpine AS runner

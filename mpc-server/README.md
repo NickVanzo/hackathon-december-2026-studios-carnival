@@ -550,8 +550,8 @@ All fields are concatenated in this order:
 
 ### Dashboard key derivation
 
-The dashboard derives the user's X25519 key pair from a MetaMask signature, so the user stores
-nothing. It asks MetaMask for a `personal_sign` signature over this exact message (UTF-8, no
+The dashboard derives the user's X25519 key pair from a wallet signature, so the user stores
+nothing. It asks the wallet for a `personal_sign` signature over this exact message (UTF-8, no
 trailing newline):
 
 ```

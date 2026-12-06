@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 
 import { SoftGuardrailsStep } from "@/components/soft-guardrails-step";
 import styles from "@/components/tap-wizard.module.css";
-import { ensureAuthorized, getProvider } from "@/lib/ethereum";
+import { ensureAuthorized, getProvider, WALLET_MISSING } from "@/lib/ethereum";
 import { describeError } from "@/lib/errors";
 import { ensureHederaTestnet, hashscanTx } from "@/lib/hedera";
 import { DEFAULT_OPTIONS, EXTENSIONS, presetOf, PRESETS, saveOptions, type McpOptions } from "@/lib/mcp-config";
@@ -101,12 +101,12 @@ function useCreatePolicy(account: string, onCreated: (notice: string) => void): 
   async function create({ agent, limits, gasTopUp, soft }: TapDraft): Promise<void> {
     const provider = getProvider();
     if (provider === undefined) {
-      setError("MetaMask not found");
+      setError(WALLET_MISSING);
       return;
     }
     setBusy(true);
     setError(null);
-    setNotice("Creating policy… confirm in MetaMask");
+    setNotice("Creating policy… confirm in your wallet");
     try {
       await ensureAuthorized(provider, account);
       await ensureHederaTestnet(provider);

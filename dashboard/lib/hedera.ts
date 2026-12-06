@@ -1,7 +1,7 @@
 import type { EthereumProvider } from "@/lib/ethereum";
 import { isRecord } from "@/lib/guards";
 
-/** Hedera testnet as MetaMask sees it: chain 296, HBAR with 18 decimals on the JSON-RPC side. */
+/** Hedera testnet as a wallet sees it: chain 296, HBAR with 18 decimals on the JSON-RPC side. */
 export const HEDERA_TESTNET = {
   chainId: "0x128",
   chainName: "Hedera Testnet",
@@ -19,8 +19,16 @@ export interface Receipt {
   readonly logs: readonly { readonly topics: readonly string[]; readonly data: string }[];
 }
 
-/** Switches MetaMask to Hedera testnet, adding the network first if MetaMask doesn't know it. */
+/**
+ * Switches the wallet to Hedera testnet, adding the network first if the wallet doesn't know it.
+ * Does nothing when the wallet is already there, which is always the case over WalletConnect: the
+ * session is opened on Hedera testnet only.
+ */
 export async function ensureHederaTestnet(provider: EthereumProvider): Promise<void> {
+  const current = await provider.request({ method: "eth_chainId" });
+  if (typeof current === "string" && BigInt(current) === BigInt(HEDERA_TESTNET.chainId)) {
+    return;
+  }
   try {
     await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HEDERA_TESTNET.chainId }] });
   } catch (err) {
@@ -56,7 +64,7 @@ export async function sendTransaction(
     ],
   });
   if (typeof hash !== "string") {
-    throw new Error("MetaMask returned no transaction hash");
+    throw new Error("The wallet returned no transaction hash");
   }
   return hash;
 }
@@ -90,7 +98,7 @@ export function toUnits(amount: string, decimals: number): bigint {
 
 /**
  * A read-only provider on Hedera testnet's public JSON-RPC relay, for `eth_call` and receipts.
- * Reads go here instead of MetaMask, so loading the page never asks MetaMask for anything.
+ * Reads go here instead of the wallet, so loading the page never asks the wallet for anything.
  */
 export const hederaReadProvider: EthereumProvider = {
   async request({ method, params = [] }) {
@@ -108,8 +116,6 @@ export const hederaReadProvider: EthereumProvider = {
     }
     return payload["result"];
   },
-  on() {},
-  removeListener() {},
 };
 
 export function hashscanTx(hash: string): string {

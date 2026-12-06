@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { CopyBlock } from "@/components/copy-block";
 import { Modal } from "@/components/modal";
-import { installCommand, type McpOptions } from "@/lib/mcp-config";
+import { DEFAULT_SHARES_FOLDER, installCommand, type McpOptions } from "@/lib/mcp-config";
 import { getServerUrl } from "@/lib/mpc-api";
 
 interface Props {
@@ -46,15 +48,53 @@ function InstallBlock({
     );
   }
   const credentialsFile = `agent-shares-${walletId}.json`;
-  const command = installCommand(vault, getServerUrl(), credentialsFile, options, agentName);
+  const [folder, setFolder] = useSharesFolder();
+  const command = installCommand(vault, getServerUrl(), credentialsFile, options, agentName, folder);
   return (
     <>
       {agentName !== null && (
         <p className="muted">
-          The agent loads its extensions, AMBER size, vault and signer from <code>{agentName}</code>.
+          The agent loads its extensions, thresholds, vault and signer from <code>{agentName}</code>, so the command
+          needs only the name and the shares file.
         </p>
       )}
+      <label className="field">
+        <span>Folder where you saved {credentialsFile}</span>
+        <input
+          value={folder}
+          placeholder={DEFAULT_SHARES_FOLDER}
+          spellCheck={false}
+          onChange={(e) => setFolder(e.target.value)}
+        />
+        <small>
+          The browser chose it when the wallet was created, usually Downloads. If the file is somewhere else, type that
+          folder here or move the file.
+        </small>
+      </label>
       <CopyBlock text={command} />
     </>
   );
+}
+
+const FOLDER_KEY = "guardrail-shares-folder";
+
+/** The folder the user keeps shares files in, remembered in this browser. */
+function useSharesFolder(): [string, (next: string) => void] {
+  const [folder, setFolder] = useState(DEFAULT_SHARES_FOLDER);
+  useEffect(() => {
+    try {
+      setFolder(window.localStorage.getItem(FOLDER_KEY) ?? DEFAULT_SHARES_FOLDER);
+    } catch {
+      // Private mode: the default stays.
+    }
+  }, []);
+  function update(next: string): void {
+    setFolder(next);
+    try {
+      window.localStorage.setItem(FOLDER_KEY, next);
+    } catch {
+      // Not critical: the folder still applies until the dialog closes.
+    }
+  }
+  return [folder, update];
 }

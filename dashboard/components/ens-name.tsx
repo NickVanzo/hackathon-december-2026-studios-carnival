@@ -51,11 +51,14 @@ export function EnsName({
     setSaved(loadSavedEns(vault));
   }, [vault]);
 
-  const { extensions, amberSizePct } = ensSettings(options);
+  const { extensions, amberSizePct, thresholds } = ensSettings(options);
   const current = saved !== null && saved.name === name ? saved : null;
   const changed =
     current !== null &&
-    (current.label !== label || current.extensions !== extensions || current.amberSizePct !== amberSizePct);
+    (current.label !== label ||
+      current.extensions !== extensions ||
+      current.amberSizePct !== amberSizePct ||
+      (current.thresholds ?? "{}") !== JSON.stringify(thresholds));
 
   const paused = current?.paused === true;
 
@@ -74,7 +77,7 @@ export function EnsName({
     try {
       const result = await saveAgentToEns(
         provider,
-        { owner: account, walletId, vault, label, extensions, amberSizePct, paused: pausedNext },
+        { owner: account, walletId, vault, label, extensions, amberSizePct, thresholds, paused: pausedNext },
         setProgress,
       );
       setSaved(loadSavedEns(vault));
@@ -98,7 +101,7 @@ export function EnsName({
   return (
     <div className="ens">
       <p className="muted">
-        This agent&apos;s extensions, AMBER size, vault and signer are stored as records of its ENS
+        This agent&apos;s extensions, thresholds, AMBER size, vault and signer are stored as records of its ENS
         name. Claude reads them from the name each time it starts, so you change a setting here, save,
         and restart Claude: no reinstall.
       </p>

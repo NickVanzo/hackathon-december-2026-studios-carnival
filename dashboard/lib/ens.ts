@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { describeError } from "@/lib/errors";
 import { ensureAuthorized, personalSign, type EthereumProvider } from "@/lib/ethereum";
-import type { McpOptions } from "@/lib/mcp-config";
+import { thresholdsFor, type McpOptions } from "@/lib/mcp-config";
 import { MpcApiError, publishEns, requestChallenge, type PublishedEns, type WalletSummary } from "@/lib/mpc-api";
 
 /**
@@ -117,6 +117,8 @@ export interface SavedEns {
   readonly label: string;
   readonly extensions: string;
   readonly amberSizePct: number;
+  /** JSON of the thresholds last saved. Absent in saves made before thresholds went to ENS. */
+  readonly thresholds?: string;
   /** Absent in saves made before the pause switch existed. */
   readonly paused?: boolean;
 }
@@ -141,11 +143,15 @@ function storeSavedEns(vault: string, saved: SavedEns): void {
 }
 
 /** The ENS record values for the current soft-guardrail settings. */
-export function ensSettings(options: McpOptions): { extensions: string; amberSizePct: number | null } {
+export function ensSettings(options: McpOptions): {
+  extensions: string;
+  amberSizePct: number | null;
+  thresholds: Record<string, number>;
+} {
   const extensions = options.extensions.length === 0 ? "none" : options.extensions.join(",");
   const raw = options.numbers.amberSizePct.trim();
   const pct = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
-  return { extensions, amberSizePct: pct >= 0 && pct <= 100 ? pct : null };
+  return { extensions, amberSizePct: pct >= 0 && pct <= 100 ? pct : null, thresholds: thresholdsFor(options) };
 }
 
 export interface SaveEnsInput {
@@ -155,6 +161,7 @@ export interface SaveEnsInput {
   readonly label: string;
   readonly extensions: string;
   readonly amberSizePct: number;
+  readonly thresholds: Readonly<Record<string, number>>;
   readonly paused: boolean;
 }
 
@@ -180,6 +187,7 @@ export async function saveAgentToEns(
     extensions: input.extensions,
     amberSizePct: input.amberSizePct,
     vault: input.vault,
+    thresholds: input.thresholds,
     paused: input.paused,
   });
   storeSavedEns(input.vault, {
@@ -187,6 +195,7 @@ export async function saveAgentToEns(
     label: input.label,
     extensions: input.extensions,
     amberSizePct: input.amberSizePct,
+    thresholds: JSON.stringify(input.thresholds),
     paused: input.paused,
   });
   return result;

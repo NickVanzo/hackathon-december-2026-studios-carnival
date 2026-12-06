@@ -130,9 +130,9 @@ export function SoftGuardrailsStep({ options, onChange, maxTradeHbar }: Props) {
       )}
 
       <p className="muted">
-        These are saved with the policy in this browser and you can change them later on its card. The signals and the
-        AMBER size are published to the agent&apos;s ENS name when you save it; the thresholds travel in the install
-        command.
+        These are saved with the policy in this browser and you can change them later on its card. They are published
+        to the agent&apos;s ENS name when you save it, so the install command stays two lines and a change needs only
+        a Claude restart.
       </p>
     </div>
   );

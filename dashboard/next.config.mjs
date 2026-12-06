@@ -7,7 +7,7 @@ const nextConfig = {
       {
         // The carousel clips (~9 MB) never change under the same name. Browsers keep them a day
         // and a CDN such as Cloudflare a month; rename a file to ship a new cut of it.
-        source: "/videos/:file*",
+        source: "/videos/:name.mp4",
         headers: [
           {
             key: "Cache-Control",

@@ -71,13 +71,9 @@ export function AgentLookup({ name }: { readonly name: string | null }) {
         <Link href="/">← Home</Link>
       </nav>
       <h2>Look up an agent</h2>
-      <p className="muted">
-        Every agent has an ENS name on Sepolia. Its records say which vault it trades through, who
-        co-signs for it and how it is set up. This page reads them and checks them against the vault
-        on Hedera, in your browser, with no wallet.
-      </p>
+      <p className="muted">Checks an agent&apos;s ENS records against its vault. No wallet needed.</p>
       <AgentSearch key={name} initial={name ?? ""} className={styles["search"]} />
-      {lookup.step === "reading" && <p className="muted">Reading the name on Sepolia and the vault on Hedera…</p>}
+      {lookup.step === "reading" && <p className="muted">Reading…</p>}
       {lookup.step === "failed" && <p className="error">{lookup.error}</p>}
       {lookup.step === "done" && <Report report={lookup.report} />}
     </main>
@@ -91,10 +87,7 @@ function Report({ report }: { readonly report: AgentReport }) {
     return (
       <article className="card">
         <h3 className={styles["title"]}>{name}</h3>
-        <p className="muted">
-          Nothing is published under this name on Sepolia: no address and no records. Check the
-          spelling, or the agent has not been saved to ENS yet.
-        </p>
+        <p className="muted">Nothing published under this name yet.</p>
       </article>
     );
   }

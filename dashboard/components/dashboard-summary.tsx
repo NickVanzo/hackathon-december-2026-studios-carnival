@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import type { WalletSummary } from "@/lib/mpc-api";
 import type { VaultSummary } from "@/lib/vault";
 
@@ -43,9 +41,6 @@ export function DashboardSummary({
           </li>
         ))}
       </ol>
-      <p className="summary-where">
-        <Link href="/agent">Public agent page →</Link>
-      </p>
     </section>
   );
 }

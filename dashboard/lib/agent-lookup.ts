@@ -34,18 +34,18 @@ const MAX_LABEL_BYTES = 63;
 
 /** The text records of an agent's name, in the order the page shows them. */
 export const AGENT_RECORDS = [
-  { key: "guardrail.vault", about: "The vault contract on Hedera testnet that holds the funds and enforces the hard limits." },
-  { key: "guardrail.signer", about: "The co-signer's URL. The agent cannot sign a transaction without it." },
-  { key: "guardrail.paused", about: "The owner's kill switch. The co-signer refuses to sign while this is true." },
-  { key: "guardrail.extensions", about: "The soft guardrails the agent runs before each trade (news, trading, both or none)." },
-  { key: "guardrail.amber-size-pct", about: "The share of the hard limits the agent may use while a soft guardrail is at AMBER." },
-  { key: "guardrail.thresholds", about: "Soft-guardrail thresholds that differ from the defaults, as JSON. Empty braces mean all defaults." },
-  { key: "mpc.pubkey", about: "The wallet's group public key (compressed secp256k1). Its address is the name's address; two of the three key shares must take part in every signature." },
-  { key: "mpc.scheme", about: "The MPC signing scheme behind the wallet." },
-  { key: "mpc.share.server", about: "Fingerprint of the key share held by the co-signer." },
-  { key: "mpc.share.agent", about: "Fingerprint of the key share held by the agent." },
-  { key: "mpc.share.owner", about: "Fingerprint of the key share held by the owner." },
-  { key: "agent-context", about: "A plain-text description of the agent for people and other agents (ENSIP-26)." },
+  { key: "guardrail.vault", about: "The vault holding the funds." },
+  { key: "guardrail.signer", about: "The co-signer's URL." },
+  { key: "guardrail.paused", about: "Kill switch: no signing while true." },
+  { key: "guardrail.extensions", about: "Soft guardrails in use." },
+  { key: "guardrail.amber-size-pct", about: "Share of the limits allowed at AMBER." },
+  { key: "guardrail.thresholds", about: "Custom thresholds, as JSON." },
+  { key: "mpc.pubkey", about: "The 2-of-3 wallet's public key." },
+  { key: "mpc.scheme", about: "The MPC signing scheme." },
+  { key: "mpc.share.server", about: "Co-signer's share fingerprint." },
+  { key: "mpc.share.agent", about: "Agent's share fingerprint." },
+  { key: "mpc.share.owner", about: "Owner's share fingerprint." },
+  { key: "agent-context", about: "Description of the agent (ENSIP-26)." },
 ] as const;
 export type AgentRecordKey = (typeof AGENT_RECORDS)[number]["key"];
 

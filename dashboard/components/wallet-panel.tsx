@@ -38,33 +38,13 @@ function EnsLabelField({
   return (
     <details className="ens-label">
       <summary className="muted">
-        Agent names on ENS:{" "}
+        Agent names:{" "}
         <code>
           {"<agent>"}.mcp.{check.label ?? fallback}.{getEnsParent()}
-        </code>{" "}
-        (how it works)
+        </code>
       </summary>
-      <p className="muted">
-        Every agent gets its own ENS name on Sepolia when you press Save to ENS on its card. The name
-        has two parts that change:
-      </p>
-      <ul className="muted">
-        <li>
-          <code>{"<agent>"}</code> identifies one agent. It is generated from the agent&apos;s wallet.
-        </li>
-        <li>
-          <code>{check.label ?? fallback}</code> identifies you, so all your agents sit together.{" "}
-          {custom
-            ? "You chose this label."
-            : "It is the start of your address; you can pick a readable one below."}
-        </li>
-      </ul>
-      <p className="muted">
-        The name stores the agent&apos;s settings, so Claude needs only the name to set itself up, and
-        anyone can look the agent up.
-      </p>
       <label className="field">
-        <span>Your own label instead of {fallback} (optional)</span>
+        <span>Custom label (optional)</span>
         <input
           id="ens-label"
           value={value}
@@ -97,7 +77,7 @@ export function WalletPanel({ account }: { readonly account: string }) {
 
   return (
     <section>
-      <DashboardSummary account={account} wallets={listError === null ? wallets : null} vaults={vaults} />
+      <DashboardSummary wallets={listError === null ? wallets : null} vaults={vaults} />
       <WalletHeader wallet={wallet} />
       <EnsLabelField value={labelInput} fallback={fallbackLabel} onChange={setLabelInput} />
       {wallet.busy && <p className="muted">Working…</p>}

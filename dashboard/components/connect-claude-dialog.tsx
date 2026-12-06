@@ -54,8 +54,7 @@ function InstallBlock({
     <>
       {agentName !== null && (
         <p className="muted">
-          The agent loads its extensions, thresholds, vault and signer from <code>{agentName}</code>, so the command
-          needs only the name and the shares file.
+          Settings load from <code>{agentName}</code>.
         </p>
       )}
       <label className="field">
@@ -66,10 +65,7 @@ function InstallBlock({
           spellCheck={false}
           onChange={(e) => setFolder(e.target.value)}
         />
-        <small>
-          The browser chose it when the wallet was created, usually Downloads. If the file is somewhere else, type that
-          folder here or move the file.
-        </small>
+        <small>Usually Downloads.</small>
       </label>
       <CopyBlock text={command} />
     </>

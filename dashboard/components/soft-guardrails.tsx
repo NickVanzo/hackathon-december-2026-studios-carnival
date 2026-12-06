@@ -32,8 +32,7 @@ export function SoftGuardrails({ options, onChange, state }: Props) {
     <section>
       <h4>Soft guardrails</h4>
       <p className="muted section-note">
-        Checks the agent runs before each trade. GREEN trades normally, AMBER shrinks the trade size, RED blocks it.
-        They can only tighten the on-chain limits, never loosen them.
+        Checked before each trade: GREEN trades, AMBER trades smaller, RED only exits to USDC.
       </p>
       <div className="mini-grid">
         {EXTENSIONS.map((extension) => (
@@ -56,10 +55,7 @@ export function SoftGuardrails({ options, onChange, state }: Props) {
         />
       </div>
       {options.extensions.length === 0 && (
-        <p className="callout">
-          No extensions: soft guardrails are off. The agent trades with only the vault&apos;s hard
-          limits.
-        </p>
+        <p className="callout">Signals off: hard limits only.</p>
       )}
     </section>
   );
@@ -106,7 +102,7 @@ function ExtensionCard({ extension, options, onChange, editing, onEditing }: Ext
           />
         )}
       </div>
-      <p className="muted">{extension.explain}</p>
+      <p className="muted">{extension.detail}</p>
       {on && (
         <dl className="kv">
           <SettingRows

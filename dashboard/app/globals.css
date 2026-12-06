@@ -340,6 +340,16 @@ button.icon:hover:not(:disabled) {
 .copy-block button { position: absolute; top: 8px; right: 8px; padding: 3px 12px; font-size: 12px; }
 .notice { color: var(--green); overflow-wrap: anywhere; }
 .error { color: var(--red); overflow-wrap: anywhere; }
+.warning {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.warning strong { color: var(--amber); }
+.warning p { margin: 6px 0 0; }
+.warning button { margin-top: 10px; }
 meter { width: 70px; vertical-align: middle; accent-color: #30aa9e; }
 .dialog {
   width: min(640px, calc(100vw - 32px));

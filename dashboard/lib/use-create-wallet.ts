@@ -8,6 +8,9 @@ import { describeError } from "@/lib/errors";
 export interface CreateWalletState {
   readonly busy: boolean;
   readonly error: string | null;
+  /** The shares file this browser just downloaded, until the owner dismisses the warning. */
+  readonly savedFile: string | null;
+  readonly dismissSavedFile: () => void;
   readonly create: () => Promise<void>;
 }
 
@@ -18,6 +21,7 @@ export interface CreateWalletState {
 export function useCreateWallet(ownerAddress: string, onCreated: () => void): CreateWalletState {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedFile, setSavedFile] = useState<string | null>(null);
 
   async function create(): Promise<void> {
     const provider = getProvider();
@@ -30,7 +34,9 @@ export function useCreateWallet(ownerAddress: string, onCreated: () => void): Cr
     try {
       const wallet = await createAgentWallet(provider, ownerAddress);
       onCreated();
-      downloadJson(`agent-shares-${wallet.walletId}.json`, wallet.agentCredentials);
+      const fileName = `agent-shares-${wallet.walletId}.json`;
+      downloadJson(fileName, wallet.agentCredentials);
+      setSavedFile(fileName);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -38,5 +44,5 @@ export function useCreateWallet(ownerAddress: string, onCreated: () => void): Cr
     }
   }
 
-  return { busy, error, create };
+  return { busy, error, savedFile, dismissSavedFile: () => setSavedFile(null), create };
 }

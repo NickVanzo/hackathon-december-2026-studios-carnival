@@ -70,7 +70,10 @@ function InstallBlock({
           spellCheck={false}
           onChange={(e) => setFolder(e.target.value)}
         />
-        <small>Usually Downloads.</small>
+        <small>
+          Usually Downloads. If you moved the file, enter its new folder: the agent can&apos;t
+          sign without it.
+        </small>
       </label>
       <CopyBlock text={command} />
     </>

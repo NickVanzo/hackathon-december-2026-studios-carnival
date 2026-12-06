@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import styles from "@/components/agent-lookup.module.css";
+import { AgentSearch } from "@/components/agent-search";
 import {
   AGENT_RECORDS,
-  agentPagePath,
   hashscanAddress,
   leftToday,
   lookUpAgent,
@@ -17,7 +16,7 @@ import {
   type AgentReport,
   type CheckStatus,
 } from "@/lib/agent-lookup";
-import { ensAppUrl, getEnsParent } from "@/lib/ens";
+import { ensAppUrl } from "@/lib/ens";
 import { describeError } from "@/lib/errors";
 import { TOKENS, type TokenSymbol, type VaultState } from "@/lib/vault";
 
@@ -77,45 +76,11 @@ export function AgentLookup({ name }: { readonly name: string | null }) {
         co-signs for it and how it is set up. This page reads them and checks them against the vault
         on Hedera, in your browser, with no wallet.
       </p>
-      <NameForm key={name} initial={name ?? ""} />
+      <AgentSearch key={name} initial={name ?? ""} className={styles["search"]} />
       {lookup.step === "reading" && <p className="muted">Reading the name on Sepolia and the vault on Hedera…</p>}
       {lookup.step === "failed" && <p className="error">{lookup.error}</p>}
       {lookup.step === "done" && <Report report={lookup.report} />}
     </main>
-  );
-}
-
-function NameForm({ initial }: { readonly initial: string }) {
-  const router = useRouter();
-  const [value, setValue] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-
-  function submit(event: FormEvent): void {
-    event.preventDefault();
-    const parsed = parseAgentName(value);
-    setError(parsed.error);
-    if (parsed.name !== null) {
-      router.push(agentPagePath(parsed.name));
-    }
-  }
-
-  return (
-    <>
-      <form className={`row ${styles["search"]}`} onSubmit={submit}>
-        <input
-          value={value}
-          aria-label="Agent name"
-          aria-invalid={error !== null}
-          placeholder={`<agent>.mcp.<label>.${getEnsParent()}`}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <button type="submit">Look up</button>
-      </form>
-      {error !== null && <p className="error">{error}</p>}
-    </>
   );
 }
 
